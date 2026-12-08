@@ -32,3 +32,6 @@ backend/uploads/
 # Private user attachments and conversion-service secrets
 .codex-remote-attachments/
 infra/office-converter/secrets/
+
+# Supabase CLI cache
+supabase/.temp/

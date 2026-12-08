@@ -21,7 +21,8 @@
     "vercel": "node scripts/vercel.mjs",
     "supabase": "supabase",
     "deploy:preview": "node scripts/vercel.mjs --cwd frontend",
-    "test:whatsapp": "node tests/whatsapp.test.mjs && node tests/whatsapp-database.test.mjs && node tests/whatsapp-integration.test.mjs"
+    "test:whatsapp": "node tests/whatsapp.test.mjs && node tests/whatsapp-database.test.mjs && node tests/whatsapp-integration.test.mjs",
+    "test:integration": "node scripts/verify-integration.mjs"
   },
   "engines": {
     "node": ">=22.12.0 <25"

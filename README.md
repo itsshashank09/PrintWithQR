@@ -1,92 +1,104 @@
 # PrintWithQR
 
-PrintWithQR is a modern, contactless printing platform that bridges the gap between local print shops and their customers. 
+PrintWithQR lets customers send documents to a local print shop by scanning the shop's QR code. Customers choose their files and print settings in the browser, and the shop works through the queue from its dashboard.
 
-For the verified project map, tool setup, environment requirements, known issues,
-and preview-first deployment workflow, see [Development and operations](docs/OPERATIONS.md).
+**[Live site](https://www.printwithqr.in/)** · [Setup](docs/setup.md) · [Architecture](docs/architecture.md) · [Database](supabase/README.md) · [Verification](docs/verification.md) · [Development and operations](docs/OPERATIONS.md)
 
-Release boundary: the WhatsApp/Meta integration is paused at the owner's request.
-Its unfinished draft remains in the working copy and must not be modified,
-configured or deployed during unrelated work. The approved lifetime-plan release
-was isolated from that draft; see [15 October production release](docs/PRODUCTION-RELEASE-2026-10-15.md).
+![PrintWithQR landing page](docs/screenshots/landing.png)
 
-By simply scanning a QR code at a participating shop, customers can instantly upload documents, configure print settings (B&W/Color, page ranges), and place print orders directly from their mobile browser without installing any apps.
+> **WhatsApp is paused.** The owner has paused the WhatsApp/Meta order intake. Its code is in this repository but it is not in production. Do not configure or deploy it as part of unrelated work. The approved lifetime-plan release was kept separate from it; see the [15 October production release](docs/PRODUCTION-RELEASE-2026-10-15.md).
 
-## 🚀 Features
+## What it does
 
-### For Shop Owners (Admins)
-- **Instant Setup**: Register your shop and instantly get a unique QR Code poster to print and stick on your counter.
-- **Order Dashboard**: A real-time dashboard to manage incoming print requests, view files, and mark orders as complete.
-- **Subscription Plans**: 
-  - **Free Trial**: New shops get a limited free trial (10 prints) to test the platform.
-  - **Premium Plans**: ₹99 for 30 days, ₹599 for 365 days, or ₹1,999 once for lifetime platform access with no expiry or renewal fee.
-- **Shop Configuration**: Set custom rates for B&W and Color printing.
+**Uploads**
+- Each shop gets a QR link. Customers can upload PDFs, PNG and JPEG images and ZIP archives, up to 25 files and 50 MB per submission.
+- Customers can preview documents and choose page ranges, B/W or colour, paper size (A4, Letter or 16:9), double-sided printing and image layouts.
 
-### For Customers
-- **No App Required**: Works entirely in the mobile web browser.
-- **Easy Uploads**: Support for PDF, PNG, JPG, and JPEG files (up to 100MB per file).
-- **Print Preview**: Built-in document previewer to review pages before ordering.
-- **Custom Print Ranges**: Choose all pages, odd/even only, or a custom range (e.g., `1-3, 5, 7-10`).
-- **Fraud Prevention**: Smart device-fingerprinting prevents abuse of the free trial system.
+**Security and pricing**
+- Files go to private Storage through upload links that only accept the exact file. Shop downloads need verified shop membership and use short-lived URLs.
+- The server counts PDF pages and works out prices. ZIP prices stay pending until the shop confirms them.
 
-## 🛠 Tech Stack
+**Orders and plans**
+- Customers get a receipt for the whole batch, and the queue updates live through Supabase Realtime.
+- Shops have accounts, print rates and a free trial of 10 pages. Paid plans are one-off Razorpay payments: ₹99 for 30 days, ₹599 for 365 days or ₹1,999 for lifetime access.
 
-- **Frontend**: React.js, Vite, Context API
-- **Styling**: Vanilla CSS, Modern Glassmorphism, CSS Animations
-- **Backend / Database**: [Supabase](https://supabase.com/) (PostgreSQL, Authentication, Realtime Subscriptions, Storage)
-- **Deployment**: [Vercel](https://vercel.com/) (Frontend Hosting)
-- **Security**: FingerprintJS (Device Fingerprinting & Anti-Fraud)
+**File expiry**
+- Every submitted file expires one hour after submission, whatever its status. An authenticated cleanup worker deletes expired files and keeps the order record.
 
-## 💻 Running Locally
+The shop still prints the order itself. There is no desktop printer agent and no direct connection to the printer.
 
-### Prerequisites
-- Node.js 22.12+ (Node 24 recommended; see `.nvmrc`)
-- A Supabase Project (with URL and Anon Key)
+## Stack
 
-### Setup Instructions
+| Part | Technologies |
+| --- | --- |
+| Interface | React, JavaScript, React Router, Vite, CSS, Lucide |
+| API | JavaScript serverless handlers on Vercel |
+| Data | Supabase Postgres, Auth, private Storage and Realtime |
+| Documents | PDF.js, pdf-lib, zip.js and browser image tools |
+| Payments | Razorpay Checkout and server-side signature verification |
+| Public pages | Marketing pages, metadata, structured data and sitemap generated at build time |
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/itsshashank09/PrintWithQR.git
-   cd PrintWithQR
-   ```
+## Run locally
 
-2. **Install dependencies**
-   From the repository root, install the locked application and tooling dependencies:
-   ```bash
-   npm run setup
-   ```
+You need Node.js 24 (see `.nvmrc`) and a separate Supabase project for development.
 
-3. **Environment Variables**
-   Configure `frontend/.env.local` using `frontend/.env.example`. Use test services
-   for development; the full app also needs the server variables in that example.
-   Browser configuration includes:
-   ```env
-   VITE_SUPABASE_URL=your_supabase_project_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-   ```
+```sh
+git clone https://github.com/itsshashank09/PrintWithQR.git
+cd PrintWithQR
+npm run setup
+npm run dev:ui
+```
 
-4. **Start the Development Server**
-   ```bash
-   npm run dev
-   ```
-   The app and API routes will be available at `http://localhost:3000` through
-   Vercel. `npm run dev:ui` serves only the frontend on port 5173.
+`npm run dev:ui` starts the interface at the URL Vite prints. Signed-in workflows also need the database baseline, the environment variables and the serverless API; [setup](docs/setup.md) covers all three. `npm run dev` starts the Vercel development environment instead.
 
-## 🗄️ Database Schema
+Copy `frontend/.env.example` to `frontend/.env.local` and fill it in. Use test services, such as a development Supabase project and Razorpay test keys, never production keys.
 
-The platform relies on a PostgreSQL schema managed by Supabase.
-`schema_update.sql` is an incremental patch and assumes existing tables; it is not
-a complete bootstrap script. Verified live tables include:
-- `shops` (Shop details, owner references, subscription status)
-- `orders` (Print jobs, file URLs, customer names, status)
-- `registration_attempts` (Registration outcomes and hashed abuse-tracking metadata)
+```sh
+npm run check                # API parity, lint, offline tests, WhatsApp tests, SEO and build
+npm run test:integration     # Synthetic workflows in a disposable Supabase project
+```
 
-Subscription details currently live on `shops`. See the operations guide for
-confirmed database-policy issues that need remediation before the next release.
+## Code worth reading
 
-## 🔒 Security & Rate Limiting
-To prevent abuse of the "Free Trial" mode, PrintWithQR implements robust device fingerprinting. The platform generates a unique hardware hash for the customer's device. If a customer attempts to place an order, the system checks the `device_logs` table to ensure they haven't exceeded the free trial limits, even if they clear their browser cache or use Incognito Mode!
+- [`api/platform.js`](api/platform.js): checks shop membership and handles upload intents, customer receipts and document access.
+- [`api/_lib/orders.js`](api/_lib/orders.js): inspects uploaded files and sets prices on the server.
+- [`api/_lib/queue-clock.js`](api/_lib/queue-clock.js) and [`api/_lib/queue-cleanup.js`](api/_lib/queue-cleanup.js): the one-hour deadline and removal of private files.
+- [`supabase/migrations/20261005000000_application_baseline.sql`](supabase/migrations/20261005000000_application_baseline.sql): schema, RLS and the transactions that update orders and quotas.
+- [`frontend/src/pages/Upload.jsx`](frontend/src/pages/Upload.jsx) and [`frontend/src/components/PrintQueue.jsx`](frontend/src/components/PrintQueue.jsx): the customer and shop workflows.
+- [`frontend/seo/`](frontend/seo/): public page content, metadata and structured data.
 
-## 📜 License
-This project is proprietary and intended for commercial deployment under the PrintWithQR brand.
+## Structure
+
+```text
+api/                   Serverless handlers for a repository-root deployment
+frontend/
+  api/                 Matching handlers for a frontend-root deployment
+  src/                 Customer, shop and admin interface
+  seo/                 Public page content and metadata
+  scripts/             Marketing build
+supabase/migrations/   Fresh-install application baseline
+supabase/history/      Earlier production migrations, kept for reference
+scripts/               Development tools and isolated integration tests
+tests/                 Offline workflow and authorization checks
+docs/                  Setup, architecture, verification, operations and release notes
+```
+
+`npm run check:api` checks that the two API copies match. [Source reconciliation](docs/source-reconciliation.md) records how this repository was brought into line with the deployed app.
+
+Both `vercel.json` files turn off automatic deployment from `main`, so merging does not release anything. Production releases happen only after the owner approves them; see [Development and operations](docs/OPERATIONS.md).
+
+## Current limits
+
+The database restore and the core signed-in workflows have been tested with synthetic data.
+
+The integration tests do not cover:
+- Razorpay checkout
+- SMTP
+- full browser journeys
+- production load
+
+File retention depends on a correctly configured cleanup worker. Browser fingerprinting is a signal of abuse, not proof of identity. [Verification](docs/verification.md) describes the checks and what they cover.
+
+## Licence
+
+This project is proprietary and intended for commercial deployment under the PrintWithQR brand. This README grants no open-source licence.

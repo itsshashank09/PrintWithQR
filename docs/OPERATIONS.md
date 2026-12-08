@@ -9,9 +9,11 @@ that every application flow has passed an end-to-end test.
 
 The owner requires **preview first, explicit approval before production**.
 Work on a `codex/` branch. Do not push directly to `main` or merge without the
-owner's production approval: Vercel's separate Git integration still identifies
-`main` as its production branch. Editing GitHub Actions does not disable that
-integration. No cloud settings, data, or production deployments were changed
+owner's production approval. Vercel's Git integration treats `main` as the
+production branch, so both `vercel.json` files set `git.deploymentEnabled.main`
+to `false`. With that setting, a push or merge to `main` does not start an
+automatic production deployment. Keep it in both files: editing GitHub Actions
+does not disable the integration. No cloud settings, data, or production deployments were changed
 during setup. The setup changes are uncommitted on `codex/project-setup`.
 
 ## Verified services and tools
@@ -115,6 +117,14 @@ repository root also supports deployment through its own `vercel.json`, which
 builds `frontend/dist`; both API directories are currently identical. Keep them
 in sync until there is an explicit consolidation change. Review the preview URL
 and test with test services before requesting a production deployment.
+
+`npm run doctor` checks local prerequisites. `npm run gh -- <arguments>` and
+`npm run vercel -- <arguments>` wrap the installed CLIs and reuse existing local
+authentication without printing a token. `npm run test:integration` runs the
+synthetic workflows in a disposable Supabase project; see [setup](setup.md) and
+[verification](verification.md). The recovered database baseline in
+`supabase/migrations/` is for fresh databases and must not be reapplied to the
+existing production database.
 
 ## Application map
 
