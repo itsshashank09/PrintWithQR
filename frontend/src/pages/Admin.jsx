@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { platform } from '../utils/platform';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Printer, Search, Edit, Trash2, Power, Calendar, 
@@ -8,12 +9,16 @@ import {
 import { supabase } from '../supabaseClient';
 import { FloatingDotsButton, GradientBeamButton } from '../components/RectangleButtons';
 import { SkeuomorphicToggle } from '../components/SkeuomorphicToggle';
+import { getSubscriptionPlan, hasLifetimePlan } from '../../api/_lib/subscription-plans.js';
+import AdminPrintsToday from '../components/AdminPrintsToday';
 
 const Admin = () => {
   const navigate = useNavigate();
   const [shops, setShops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [printStats, setPrintStats] = useState(null);
+  const fetching = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all'); // all, active, inactive, expired
   const [editingShop, setEditingShop] = useState(null);
@@ -32,46 +37,34 @@ const Admin = () => {
   const [adminSubmitting, setAdminSubmitting] = useState(false);
 
   // Fetch all shops
-  const fetchShops = async () => {
-    setLoading(true);
+  const fetchShops = useCallback(async ({ background = false } = {}) => {
+    if (fetching.current) return;
+    fetching.current = true;
+    if (!background) setLoading(true);
     setError('');
     try {
-      const { data, error: fetchErr } = await supabase
-        .from('shops')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (fetchErr) throw fetchErr;
+      const { shops: data, printStats: period } = await platform('admin', {}, true, 'GET');
       setShops(data || []);
+      setPrintStats(period || null);
     } catch (err) {
       console.error('Error fetching shops:', err);
       setError(err.message || 'Failed to load shops.');
+      setPrintStats(null);
     } finally {
       setLoading(false);
+      fetching.current = false;
     }
-  };
+  }, []);
 
   useEffect(() => {
     const checkAdminAuth = async () => {
       setCheckingAuth(true);
       try {
-        const storedAdminSession = sessionStorage.getItem('adminSession') || localStorage.getItem('adminSession');
-        if (storedAdminSession === 'true') {
-          setIsAdminUser(true);
-          fetchShops();
-          setCheckingAuth(false);
-          return;
-        }
-
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          const { data: currentShop } = await supabase
-            .from('shops')
-            .select('is_admin')
-            .eq('id', user.id)
-            .single();
+          const account = await platform('me', {}, true, 'GET');
 
-          if (currentShop && currentShop.is_admin) {
+          if (account.isAdmin) {
             setIsAdminUser(true);
             localStorage.setItem('adminSession', 'true');
             fetchShops();
@@ -89,7 +82,23 @@ const Admin = () => {
     };
 
     checkAdminAuth();
-  }, []);
+  }, [fetchShops]);
+
+  useEffect(() => {
+    if (!isAdminUser) return;
+    const refresh = () => { if (document.visibilityState !== 'hidden') fetchShops({ background: true }); };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [isAdminUser, fetchShops]);
+
+  // Do not leave yesterday's number labelled Today in an overnight admin tab.
+  useEffect(() => {
+    if (!isAdminUser || !printStats?.endsAt || !printStats?.asOf) return;
+    const remaining = Date.parse(printStats.endsAt) - Date.parse(printStats.asOf);
+    const timer = setTimeout(() => { setPrintStats(null); fetchShops({ background: true }); }, Math.max(0, remaining) + 50);
+    return () => clearTimeout(timer);
+  }, [isAdminUser, printStats?.endsAt, printStats?.asOf, fetchShops]);
 
   const handleAdminLogin = async (e) => {
     e.preventDefault();
@@ -111,13 +120,9 @@ const Admin = () => {
         throw new Error(authErr?.message || 'Invalid Admin Credentials.');
       }
 
-      const { data: currentShop } = await supabase
-        .from('shops')
-        .select('is_admin')
-        .eq('id', authData.user.id)
-        .single();
+      const account = await platform('me', {}, true, 'GET');
 
-      if (currentShop && currentShop.is_admin) {
+      if (account.isAdmin) {
         sessionStorage.setItem('adminSession', 'true');
         localStorage.setItem('adminSession', 'true');
         localStorage.setItem('isAdmin', 'true');
@@ -163,7 +168,7 @@ const Admin = () => {
     return s.is_paid === 1 && !isExpired && s.subscription_status === 'active';
   }).length;
   const inactiveShops = totalShops - activeShops;
-  const totalRevenueEst = shops.filter(s => s.is_paid === 1).length * 99; // Estimate based on Setup fee
+  const totalRevenueEst = shops.filter(s => s.is_paid === 1).reduce((total, shop) => total + (getSubscriptionPlan(shop.subscription_plan)?.amount ?? 9900) / 100, 0);
 
   // Toggle active/inactive status
   const handleToggleStatus = async (shop) => {
@@ -175,21 +180,13 @@ const Admin = () => {
 
       // If activating and subscription is expired or not set, set it to 30 days from now
       let newExpiry = shop.subscription_expires_at;
-      if (!currentActive && (!shop.subscription_expires_at || isExpired)) {
+      if (hasLifetimePlan(shop)) newExpiry = null;
+      else if (!currentActive && (!shop.subscription_expires_at || isExpired)) {
         newExpiry = new Date();
         newExpiry.setDate(newExpiry.getDate() + 30);
       }
 
-      const { error: updateErr } = await supabase
-        .from('shops')
-        .update({ 
-          subscription_status: newStatus, 
-          is_paid: newIsPaid,
-          subscription_expires_at: newExpiry
-        })
-        .eq('id', shop.id);
-
-      if (updateErr) throw updateErr;
+      await platform('admin_update', { shopId: shop.id, fields: { subscription_status: newStatus, is_paid: newIsPaid, subscription_expires_at: newExpiry } });
 
       // Update state local
       setShops(prev => prev.map(s => {
@@ -205,7 +202,7 @@ const Admin = () => {
 
   // Renew/Extend subscription
   const handleRenewSubscription = async () => {
-    if (!renewingShop) return;
+    if (!renewingShop || hasLifetimePlan(renewingShop)) return;
     try {
       const days = parseInt(renewalDays);
       let baseDate = new Date();
@@ -217,16 +214,7 @@ const Admin = () => {
 
       baseDate.setDate(baseDate.getDate() + days);
 
-      const { error: updateErr } = await supabase
-        .from('shops')
-        .update({ 
-          subscription_expires_at: baseDate,
-          subscription_status: 'active',
-          is_paid: 1
-        })
-        .eq('id', renewingShop.id);
-
-      if (updateErr) throw updateErr;
+      await platform('admin_update', { shopId: renewingShop.id, fields: { subscription_expires_at: baseDate, subscription_status: 'active', is_paid: 1 } });
 
       setShops(prev => prev.map(s => {
         if (s.id === renewingShop.id) {
@@ -320,10 +308,6 @@ const Admin = () => {
         throw new Error(result.error || 'Failed to delete shop via API');
       }
 
-      // We still run client-side fallback just in case the API had issues but didn't throw
-      await supabase.from('orders').delete().eq('shop_id', shopIdToDelete);
-      await supabase.from('shops').delete().eq('id', shopIdToDelete);
-      
       setShops(prev => prev.filter(s => s.id !== shopIdToDelete));
       setShowDeleteConfirm(null);
       alert(`Shop account (${shopNameToDelete}) and all associated orders/data have been permanently deleted. The user can now register fresh as a new shop owner.`);
@@ -334,7 +318,8 @@ const Admin = () => {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut({ scope: 'local' });
     sessionStorage.removeItem('adminSession');
     localStorage.removeItem('adminSession');
     localStorage.removeItem('isAdmin');
@@ -550,6 +535,9 @@ const Admin = () => {
           </div>
         )}
 
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '16px' }}>
+          Prints today counts orders marked Done, one job per file order, from midnight to midnight India time (IST).{printStats?.asOf && ` Updated ${new Date(printStats.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST.`}
+        </p>
         {/* Database List */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
@@ -569,6 +557,7 @@ const Admin = () => {
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Address</th>
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Rates</th>
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Plan Details</th>
+                  <th scope="col" style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6, textAlign: 'center', whiteSpace: 'nowrap' }}>Prints today<small style={{ display: 'block', fontWeight: 400 }}>Completed jobs · IST</small></th>
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Device Risk</th>
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Subscription Expiry</th>
                   <th style={{ padding: '15px 10px', fontSize: '0.9rem', opacity: 0.6 }}>Status</th>
@@ -606,13 +595,14 @@ const Admin = () => {
                         <div style={{ opacity: 0.7, fontSize: '0.85rem' }}>Color: ₹{shop.color_rate}</div>
                       </td>
                       <td style={{ padding: '15px 10px', fontSize: '0.95rem' }}>
-                        {shop.is_paid === 1 && shop.subscription_status === 'active' 
+                        {shop.subscription_plan === 'lifetime' ? '₹1,999 once (Lifetime)' : shop.is_paid === 1 && shop.subscription_status === 'active'
                           ? (shop.subscription_plan === 'monthly' ? '₹99/mo (Unlimited)' : shop.subscription_plan === 'yearly' ? '₹599/yr (Unlimited)' : 'Paid (Unlimited)')
                           : `Free Trial (${Number(shop.free_prints_used || 0)}/${Number(shop.free_prints_allowed || 10)})`
                         }
                       </td>
+                      <AdminPrintsToday count={shop.prints_today} available={Boolean(printStats)} />
                       <td style={{ padding: '15px 10px', fontSize: '0.95rem' }}>{shop.registration_device_risk || 'normal'}</td>
-                      <td style={{ padding: '15px 10px', fontSize: '0.95rem' }}>{formatExpiryDate(shop.subscription_expires_at)}</td>
+                      <td style={{ padding: '15px 10px', fontSize: '0.95rem' }}>{hasLifetimePlan(shop) ? 'Lifetime · No expiry' : formatExpiryDate(shop.subscription_expires_at)}</td>
                       <td style={{ padding: '15px 10px' }}>
                         <span style={{ 
                           display: 'inline-flex', 
@@ -644,7 +634,8 @@ const Admin = () => {
                             }}
                             className="neo-btn"
                             style={{ padding: '8px', borderRadius: '8px', color: '#f59e0b' }}
-                            title="Renew / Extend Subscription"
+                            title={hasLifetimePlan(shop) ? 'Lifetime plans do not need renewal' : 'Renew / Extend Subscription'}
+                            disabled={hasLifetimePlan(shop)}
                           >
                             <Calendar size={14} />
                           </button>

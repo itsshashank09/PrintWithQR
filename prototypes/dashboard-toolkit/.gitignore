@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.test-build/
+.env*
+*.log
+public/pdfjs/
+.pdf-render-test-*/

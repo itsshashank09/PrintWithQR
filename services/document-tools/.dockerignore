@@ -1,0 +1,11 @@
+.venv
+.runtime
+bin
+.env*
+*.p12
+*.pfx
+*.pem
+*.key
+__pycache__
+.pytest_cache
+tests

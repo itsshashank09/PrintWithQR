@@ -1,0 +1,25 @@
+{
+  email {$ACME_EMAIL}
+}
+{$CONVERTER_HOST} {
+  request_body {
+    max_size 51MB
+  }
+  @convert {
+    method POST
+    path /forms/libreoffice/convert
+  }
+  handle @convert {
+    reverse_proxy converter:3000
+  }
+  @health {
+    method GET
+    path /health
+  }
+  handle @health {
+    reverse_proxy converter:3000
+  }
+  handle {
+    respond "Not found" 404
+  }
+}

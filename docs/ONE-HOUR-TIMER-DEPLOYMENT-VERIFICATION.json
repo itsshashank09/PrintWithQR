@@ -1,0 +1,22 @@
+{
+  "verifiedAt": "2026-10-17T13:33:12.202Z",
+  "base": "https://www.printwithqr.in",
+  "stagedSafe": false,
+  "success": true,
+  "checks": [
+    "expired Pending/Printing PNG/PDF/ZIP cannot download, print, or extend the hour with owner status updates",
+    "private receipt reports Unmarked without exposing document paths",
+    "waiting signed link lifetime is capped at the remaining queue time",
+    "download does not stop or reset the queue timer",
+    "Done does not restart or extend document access",
+    "Printing is retired at its original submission deadline",
+    "server conditionally cancels expired generated.png",
+    "server conditionally cancels expired generated.pdf",
+    "server conditionally cancels expired generated.zip",
+    "server conditionally cancels expired generated.pdf",
+    "cleanup selects only expired fixtures using creation time, with no additional retention wait",
+    "expired synthetic files are physically deleted, including Printing; unexpired files remain",
+    "Unmarked history stays; physical file deletion is recorded"
+  ],
+  "note": "Only generated fixtures accessed/deleted. Live cleanup endpoint and cron never invoked manually or changed. Existing worker may process an expired fixture concurrently; recorded deletion and metadata are still required."
+}

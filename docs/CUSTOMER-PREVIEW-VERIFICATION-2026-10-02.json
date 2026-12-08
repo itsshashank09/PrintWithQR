@@ -1,0 +1,94 @@
+{
+  "verifiedAt": "2026-10-03T10:20:48.335Z",
+  "base": "https://frontend-bx7kfamfo-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "results": [
+    {
+      "path": "/",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/marketing.css",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/design-system.css",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/marketing-theme.js",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/shop/f4a5d800-0f83-4496-9a6a-ad8ef5d44617",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/order/security-test-placeholder",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/dashboard",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/assets/index-DTmRPXvj.js",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/assets/Upload-BoLemcJY.js",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/assets/OrderStatus-B87yMNeG.js",
+      "status": 200,
+      "noindex": true
+    },
+    {
+      "path": "/assets/Dashboard-DWIPwHDg.js",
+      "status": 200,
+      "noindex": true
+    }
+  ],
+  "production": [
+    {
+      "host": "printwithqr.in",
+      "status": 200,
+      "unchanged": true,
+      "appScript": "/assets/index-BugyPgt_.js"
+    },
+    {
+      "host": "www.printwithqr.in",
+      "status": 200,
+      "unchanged": true,
+      "appScript": "/assets/index-BugyPgt_.js"
+    },
+    {
+      "host": "printwithqr.com",
+      "status": 200,
+      "unchanged": true,
+      "appScript": "/assets/index-BugyPgt_.js"
+    },
+    {
+      "host": "www.printwithqr.com",
+      "status": 200,
+      "unchanged": true,
+      "appScript": "/assets/index-BugyPgt_.js"
+    }
+  ],
+  "note": "HTTP and built-code checks only; no browser/mobile rendering or physical printing test."
+}

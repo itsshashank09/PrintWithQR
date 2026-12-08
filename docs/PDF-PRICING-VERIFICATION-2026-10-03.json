@@ -1,0 +1,16 @@
+{
+  "verifiedAt": "2026-10-03T05:37:44.157Z",
+  "base": "https://frontend-18hay8ypl-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "checks": [
+    "server counts every actual PDF page and each image as one page",
+    "printable page counts ignore forged client counts",
+    "mixed submission has seven printable pages across all four files",
+    "each amount uses the business rate and actual page count",
+    "combined mixed submission totals ₹17.50 and ignores forged client amounts",
+    "confirmation retry does not create duplicate priced orders",
+    "customer receipt includes the full mixed submission price",
+    "custom PDF range charges only the two selected pages at the colour rate"
+  ],
+  "note": "Only generated blank PDFs and PNG fixtures. No browser or customer documents."
+}

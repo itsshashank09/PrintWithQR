@@ -1,0 +1,234 @@
+{
+  "verifiedAt": "2026-10-02T13:26:14.841Z",
+  "success": true,
+  "results": [
+    {
+      "url": "https://www.printwithqr.in/",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 912
+    },
+    {
+      "url": "https://www.printwithqr.in/online-xerox",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 788
+    },
+    {
+      "url": "https://www.printwithqr.in/contact",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 781
+    },
+    {
+      "url": "https://www.printwithqr.in/pricing",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 801
+    },
+    {
+      "url": "https://www.printwithqr.in/features",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 808
+    },
+    {
+      "url": "https://www.printwithqr.in/faq",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 796
+    },
+    {
+      "url": "https://www.printwithqr.in/how-it-works",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 808
+    },
+    {
+      "url": "https://www.printwithqr.in/for-print-shops",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 809
+    },
+    {
+      "url": "https://www.printwithqr.in/privacy-policy",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1190
+    },
+    {
+      "url": "https://www.printwithqr.in/terms",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1212
+    },
+    {
+      "url": "https://www.printwithqr.in/qr-printing",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1239
+    },
+    {
+      "url": "https://www.printwithqr.in/register",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1234
+    },
+    {
+      "url": "https://www.printwithqr.in/refund-policy",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1239
+    },
+    {
+      "url": "https://www.printwithqr.in/online-printing",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1259
+    },
+    {
+      "url": "https://www.printwithqr.in/setup-guide",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 1259
+    },
+    {
+      "url": "https://printwithqr.in/home",
+      "status": 308,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": "/",
+      "elapsedMs": 302
+    },
+    {
+      "url": "https://printwithqr.in/",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 356
+    },
+    {
+      "url": "https://printwithqr.com/home",
+      "status": 308,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": "/",
+      "elapsedMs": 402
+    },
+    {
+      "url": "https://printwithqr.com/",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 463
+    },
+    {
+      "url": "https://www.printwithqr.com/home",
+      "status": 308,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": "/",
+      "elapsedMs": 644
+    },
+    {
+      "url": "https://www.printwithqr.com/",
+      "status": 200,
+      "robots": "index, follow",
+      "location": null,
+      "elapsedMs": 680
+    },
+    {
+      "url": "https://www.printwithqr.in/home",
+      "status": 308,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": "/",
+      "elapsedMs": 73
+    },
+    {
+      "url": "https://www.printwithqr.in/checkout/security-test-placeholder",
+      "status": 404,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 83
+    },
+    {
+      "url": "https://www.printwithqr.in/uploads/security-test-placeholder.pdf",
+      "status": 404,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 132
+    },
+    {
+      "url": "https://www.printwithqr.in/profile",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 297
+    },
+    {
+      "url": "https://www.printwithqr.in/payment/security-test-placeholder",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 298
+    },
+    {
+      "url": "https://www.printwithqr.in/shop/security-test-placeholder",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 300
+    },
+    {
+      "url": "https://www.printwithqr.in/admin",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 301
+    },
+    {
+      "url": "https://www.printwithqr.in/dashboard",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 302
+    },
+    {
+      "url": "https://www.printwithqr.in/order/security-test-placeholder",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 302
+    },
+    {
+      "url": "https://www.printwithqr.in/print.html",
+      "status": 200,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 306
+    },
+    {
+      "url": "https://www.printwithqr.in/api/platform?action=me",
+      "status": 401,
+      "robots": "noindex, nofollow, nosnippet, noimageindex",
+      "location": null,
+      "elapsedMs": 389
+    }
+  ],
+  "sitemap": true,
+  "robots": true,
+  "llms": true,
+  "note": "HTTP/HTML verification only; physical printing and browser/mobile layout were not exercised."
+}

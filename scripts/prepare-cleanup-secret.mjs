@@ -1,0 +1,11 @@
+import crypto from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+const path=join(process.env.TEMP,'printwithqr-cleanup-secret.json');
+const value=existsSync(path)?JSON.parse(readFileSync(path,'utf8')).secret:crypto.randomBytes(32).toString('base64url');
+if(!existsSync(path))writeFileSync(path,JSON.stringify({secret:value}),{mode:0o600});
+const result=spawnSync(process.execPath,['scripts/vercel.mjs','env','add','PRINT_CLEANUP_SECRET','production','--cwd','frontend','--sensitive','--force','--yes'],{input:value+'\n',encoding:'utf8',windowsHide:true});
+console.log((result.stdout||'').replaceAll(value,'[REDACTED]'));
+console.log((result.stderr||'').replaceAll(value,'[REDACTED]'));
+process.exitCode=result.status??1;

@@ -17,3 +17,18 @@ backend/uploads/
 
 .vercel
 .env*
+!.env.example
+
+# Local development tools and scratch reports
+.tools/
+
+# Release staging copies, deployment logs and production captures (may hold live data)
+/tmp/
+*.log
+
+# Owner-provided handover contains plaintext service credentials.
+/PRINTWITHQR_COMPLETE_KNOWLEDGE_BASE.txt
+
+# Private user attachments and conversion-service secrets
+.codex-remote-attachments/
+infra/office-converter/secrets/

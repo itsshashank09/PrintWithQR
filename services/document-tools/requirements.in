@@ -1,0 +1,23 @@
+fastapi
+uvicorn
+python-multipart
+httpx
+pypdf[crypto]
+pikepdf
+pypdfium2
+Pillow
+pdf2docx
+pyHanko
+ocrmypdf
+pdfminer.six
+fpdf2
+PyMuPDF>=1.26,<2
+camelot-py
+pdftl
+WeasyPrint
+pdfCropMargins
+openpyxl
+reportlab
+pytest
+PyPDF2==3.0.1
+editable-slides @ git+https://github.com/0proof1/editable-slides@d6c4feb36b2abd6f5eee11cc812e6e71dc171d37
