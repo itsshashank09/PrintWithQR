@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Outfit'; font-weight: 100 900; src: url('../../frontend/public/toolkit/fonts/outfit-QGYvz_MVcBeNP4NJtEtq.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 100 900; src: url('../../frontend/public/toolkit/fonts/outfit-QGYvz_MVcBeNP4NJuktqQ4E.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 100 900; src: url('../../frontend/public/toolkit/fonts/inter-UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2') format('woff2'); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 630px; }
+body { background: #E0E5EC; font-family: 'Inter', 'Segoe UI', sans-serif; color: #14171F; overflow: hidden; position: relative; }
+.glow { position: absolute; width: 620px; height: 620px; right: -120px; top: -140px; border-radius: 50%; background: radial-gradient(circle, rgba(91,124,250,.22), rgba(91,124,250,0) 65%); }
+.wrap { position: absolute; inset: 0; padding: 52px 64px 70px; display: grid; grid-template-columns: 1fr 380px; gap: 48px; align-items: center; }
+.brand { display: flex; align-items: center; gap: 16px; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -.02em; }
+.brand img { width: 60px; height: 60px; border-radius: 50%; box-shadow: 6px 6px 14px rgba(163,177,198,.7), -6px -6px 14px rgba(255,255,255,.9); }
+h1 { font-family: "Outfit", sans-serif; font-weight: 800; font-size: 54px; line-height: 1.05; letter-spacing: -.045em; margin-top: 30px; text-wrap: balance; }
+h1 span { display: block; color: #5B7CFA; }
+.sub { margin-top: 22px; font-size: 23px; line-height: 1.4; color: #475266; max-width: 640px; }
+.pills { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+.pill { font-weight: 600; font-size: 19px; padding: 11px 20px; border-radius: 999px; background: #E0E5EC; color: #14171F; box-shadow: 5px 5px 12px rgba(163,177,198,.65), -5px -5px 12px rgba(255,255,255,.95); }
+.pill.accent { background: #5B7CFA; color: #fff; box-shadow: 5px 5px 14px rgba(91,124,250,.35), -5px -5px 12px rgba(255,255,255,.9); }
+.phone { width: 380px; border-radius: 40px; padding: 26px 24px 28px; background: #E0E5EC; box-shadow: 18px 18px 40px rgba(163,177,198,.85), -18px -18px 40px rgba(255,255,255,.95); }
+.addr { font-size: 15px; color: #64748B; background: #E0E5EC; border-radius: 14px; padding: 10px 14px; box-shadow: inset 4px 4px 9px rgba(163,177,198,.6), inset -4px -4px 9px rgba(255,255,255,.9); }
+.eyebrow { margin-top: 22px; font-size: 13px; font-weight: 700; letter-spacing: .14em; color: #5B7CFA; }
+.ptitle { margin-top: 8px; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 28px; letter-spacing: -.03em; }
+.file { margin-top: 18px; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: #E0E5EC; box-shadow: 6px 6px 14px rgba(163,177,198,.6), -6px -6px 14px rgba(255,255,255,.9); }
+.ficon { width: 44px; height: 44px; border-radius: 12px; background: rgba(91,124,250,.14); display: grid; place-items: center; color: #5B7CFA; font-weight: 800; font-size: 13px; }
+.file strong { display: block; font-size: 18px; }
+.file small { font-size: 14px; color: #64748B; }
+.check { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: #1b692a; color: #fff; display: grid; place-items: center; font-size: 16px; font-weight: 800; }
+.chips { display: flex; gap: 8px; margin-top: 16px; }
+.chip { font-size: 14px; font-weight: 600; padding: 7px 12px; border-radius: 999px; box-shadow: inset 3px 3px 7px rgba(163,177,198,.55), inset -3px -3px 7px rgba(255,255,255,.9); color: #475266; }
+.send { margin-top: 20px; text-align: center; font-weight: 700; font-size: 18px; color: #fff; background: #5B7CFA; border-radius: 16px; padding: 15px; box-shadow: 6px 6px 14px rgba(91,124,250,.35); }
+.queue { position: absolute; right: 236px; bottom: 24px; width: 268px; padding: 16px 18px; border-radius: 20px; background: #F4F6FA; box-shadow: 12px 12px 30px rgba(163,177,198,.8), -8px -8px 20px rgba(255,255,255,.9); }
+.queue .top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #64748B; }
+.queue .new { color: #1b692a; }
+.queue strong { display: block; margin-top: 8px; font-size: 19px; font-family: 'Outfit', sans-serif; }
+.queue span { font-size: 14px; color: #64748B; }
+.url { position: absolute; left: 72px; bottom: 40px; font-size: 18px; font-weight: 600; color: #64748B; letter-spacing: .01em; }
+</style></head>
+<body>
+<div class="glow"></div>
+<div class="wrap">
+  <div>
+    <div class="brand"><img src="../../frontend/public/favicon.svg" alt="">PrintWithQR</div>
+    <h1>Scan and print with one QR code.<span>Every request in one queue.</span></h1>
+    <p class="sub">Customers scan your counter QR, upload files and pick print options. You print every job from one queue.</p>
+    <div class="pills"><span class="pill accent">No app for customers</span><span class="pill">10 free pages</span><span class="pill">No commission</span></div>
+  </div>
+  <div class="phone">
+    <div class="addr">printwithqr.in/shop/your-shop</div>
+    <div class="eyebrow">YOUR SHOP UPLOAD PAGE</div>
+    <div class="ptitle">Files ready. Counter next.</div>
+    <div class="file"><span class="ficon">PDF</span><span><strong>admit-card.pdf</strong><small>2 pages · PDF</small></span><span class="check">✓</span></div>
+    <div class="chips"><span class="chip">B&amp;W</span><span class="chip">Pages 1–2</span><span class="chip">A4</span></div>
+    <div class="send">Send to shop queue</div>
+  </div>
+</div>
+<div class="queue"><div class="top"><span>SHOP DASHBOARD</span><span class="new">● NEW</span></div><strong>Order received</strong><span>admit-card.pdf · A4 · B&amp;W</span></div>
+
+</body></html>
