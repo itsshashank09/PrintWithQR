@@ -32,6 +32,6 @@ Main-branch automatic Git deployments are disabled in both configurations. The G
 
 ## File cleanup
 
-Pending jobs expire after ten minutes. Completed or manually cancelled files become eligible after ten minutes. The authenticated `/api/cleanup` worker removes eligible objects through the Storage API and preserves order rows. Timing depends on worker invocations and successful deletion; it is not an exact deletion deadline.
+Every submitted file has one deadline: one hour after submission. Starting the print, marking it Done or cancelling it does not extend that deadline. After it passes, unhandled jobs are cancelled and their files become eligible for deletion. The authenticated `/api/cleanup` worker removes eligible objects through the Storage API and preserves order rows. Timing depends on worker invocations and successful deletion; it is not an exact deletion deadline.
 
 The recovered `configure_print_cleanup` SQL function references the existing production domain. **Do not invoke its configure action in development.** No cron job or Vault secret is installed by the baseline. The isolated test invokes the handler directly with a random test secret. For another hosted environment, provision an environment-specific scheduler and target URL separately.

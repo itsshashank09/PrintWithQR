@@ -87,7 +87,7 @@ test('batch status requires the anchor capability and isolates one shop and toke
       assert.equal(url.searchParams.get('id'),'eq.order-a');
       return json({id:'order-a',shop_id:'shop-a',customer_access_hash:hash(token),shops:{name:'Synthetic'},file_name:'a.pdf',total_amount:10});
     }
-    assert.equal(url.searchParams.get('shop_id'),'eq.shop-a');assert.equal(url.searchParams.get('limit'),'10');
+    assert.equal(url.searchParams.get('shop_id'),'eq.shop-a');assert.equal(url.searchParams.get('limit'),'25');
     assert.doesNotMatch(url.searchParams.get('select'),/file_path|customer_access_hash|phone|token/);
     return json([{id:'order-a',file_name:'a.pdf',total_amount:10},{id:'order-b',file_name:'b.pdf',total_amount:15}]);
   };

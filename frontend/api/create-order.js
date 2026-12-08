@@ -1,3 +1,6 @@
+import { getSubscriptionPlan } from './_lib/subscription-plans.js';
+import { db, user, authorizeShop } from './_lib/security.js';
+
 function setCors(req, res) {
   const origin = req.headers.origin;
   const allowedOrigins = [
@@ -49,16 +52,24 @@ export default async function handler(req, res) {
         body = {};
       }
     }
-    const { plan } = body || {};
+    const { plan, shopId } = body || {};
 
     // Price is strictly derived server-side. Never trust client-supplied amounts.
-    const PLAN_PRICES = {
-      monthly: 9900,  // ₹99 in paise
-      yearly: 59900   // ₹599 in paise
-    };
-
-    const selectedPlan = plan === 'yearly' ? 'yearly' : 'monthly';
-    const amountInPaise = PLAN_PRICES[selectedPlan];
+    const selected = getSubscriptionPlan(plan ?? 'monthly');
+    if (!selected) return res.status(400).json({ error: 'Please choose a valid subscription plan.' });
+    const selectedPlan = selected.id;
+    const amountInPaise = selected.amount;
+    const notes = { plan: selectedPlan };
+    if (shopId) {
+      const client = db();
+      const caller = await user(client, req);
+      await authorizeShop(client, caller.id, String(shopId), true);
+      const { data: shop, error } = await client.from('shops').select('id,subscription_plan').eq('id', String(shopId)).maybeSingle();
+      if (error) return res.status(503).json({ error: 'Unable to check the current plan. Please retry.' });
+      if (!shop) return res.status(404).json({ error: 'Business account not found.' });
+      if (shop.subscription_plan === 'lifetime') return res.status(409).json({ error: 'This business already has a lifetime plan. No renewal payment is needed.' });
+      notes.shop_id = shop.id;
+    }
 
     // Receipt length MUST be <= 40 characters for Razorpay API validation
     const shortReceipt = `rcpt_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
@@ -76,9 +87,7 @@ export default async function handler(req, res) {
         amount: amountInPaise,
         currency: 'INR',
         receipt: shortReceipt,
-        notes: {
-          plan: selectedPlan
-        }
+        notes
       })
     });
 
@@ -104,6 +113,6 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('[create-order] Error:', err.message || err);
-    return res.status(500).json({ error: 'Server error during order creation.' });
+    return res.status(err.status || 500).json({ error: err.status ? err.message : 'Server error during order creation.' });
   }
 }

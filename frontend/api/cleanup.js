@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { db, BUCKET, fail, body } from './_lib/security.js';
 import { expireWaitingOrder, deleteOrderFiles } from './_lib/queue-cleanup.js';
+import { DOCUMENT_LIFETIME_MS } from './_lib/queue-clock.js';
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
@@ -16,19 +17,19 @@ export default async function handler(req,res) {
     if(req.method==='POST'&&body(req).configure===true) {
       const {error}=await client.rpc('configure_print_cleanup',{p_secret:expected});
       if(error) throw fail(503,'Cleanup scheduler configuration failed.');
-      return res.json({success:true,scheduled:'every minute',retentionMinutes:10});
+      return res.json({success:true,scheduled:'every minute',retentionMinutes:60});
     }
-    const now=new Date(),cutoff=new Date(now.getTime()-600000).toISOString();
+    const now=new Date(),cutoff=new Date(now.getTime()-DOCUMENT_LIFETIME_MS).toISOString();
     let deletedFilesCount=0,failures=0,expiredOrdersCount=0;
-    const {data:waiting,error:waitingError}=await client.from('orders').select('id,shop_id,file_path,status,created_at,print_options').eq('status','Pending').lte('created_at',cutoff).is('file_deleted_at',null).order('created_at').limit(50);
+    const {data:waiting,error:waitingError}=await client.from('orders').select('id,shop_id,file_path,status,created_at,print_options').in('status',['Pending','Printing']).lte('created_at',cutoff).order('created_at').limit(50);
     if(waitingError) throw fail(503,'Unable to load expired queue entries.');
     for(const order of waiting||[]) {
       try { if(await expireWaitingOrder(client,order,now.getTime())) expiredOrdersCount++; }
       catch { failures++; }
     }
-    // Expired waiting files are eligible immediately, including failed deletion
-    // retries. Manual Done/Cancel still gets the existing ten-minute retention.
-    const {data:orders,error}=await client.from('orders').select('id,shop_id,file_path').in('status',['Completed','Cancelled']).or(`completed_at.lte.${cutoff},and(status.eq.Cancelled,print_options->>queueExpiredAt.not.is.null)`).is('file_deleted_at',null).order('completed_at').limit(50);
+    // All documents share the submission deadline, including Done/Cancel.
+    // Failed Storage removals remain eligible on every later sweep.
+    const {data:orders,error}=await client.from('orders').select('id,shop_id,file_path,status,created_at,print_options').in('status',['Completed','Cancelled']).lte('created_at',cutoff).is('file_deleted_at',null).order('created_at').limit(50);
     if(error) throw fail(503,'Unable to load cleanup candidates.');
     for(const order of orders||[]) {
       try { deletedFilesCount+=await deleteOrderFiles(client,order,now.getTime()); }
@@ -49,6 +50,6 @@ export default async function handler(req,res) {
       if(markError){failures++;continue;}
       deletedFilesCount++;
     }
-    return res.status(failures?503:200).json({success:failures===0,deletedFilesCount,expiredOrdersCount,failures,deletedOrdersCount:0,retentionMinutes:10,queueWaitMinutes:10});
+    return res.status(failures?503:200).json({success:failures===0,deletedFilesCount,expiredOrdersCount,failures,deletedOrdersCount:0,retentionMinutes:60,queueWaitMinutes:60});
   }catch(error){return res.status(error.status||503).json({error:error.status?error.message:'Cleanup failed.'});}
 }

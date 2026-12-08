@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient';
+import { getSubscriptionPlan } from '../../api/_lib/subscription-plans.js';
 
 export const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -29,6 +30,10 @@ export const processSubscriptionPayment = async ({
   if (setLoading) setLoading(true);
 
   try {
+    const selected = getSubscriptionPlan(plan);
+    if (!selected) throw new Error('Please choose a valid subscription plan.');
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session?.access_token || !shopId) throw new Error('Please sign in to your business account before paying.');
     const isScriptLoaded = await loadRazorpayScript();
     if (!isScriptLoaded || !window.Razorpay) {
       throw new Error('Razorpay Payment Gateway SDK failed to load. Please check your internet connection.');
@@ -37,8 +42,8 @@ export const processSubscriptionPayment = async ({
     // 1. Create order on server backend
     const res = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/create-order`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ plan, shopId })
     });
 
     if (!res.ok) {
@@ -53,7 +58,6 @@ export const processSubscriptionPayment = async ({
     }
 
     const orderData = await res.json();
-    const isYearly = plan === 'yearly';
     const razorpayKey = orderData?.key || import.meta.env.VITE_RAZORPAY_KEY_ID;
 
     if (!razorpayKey || !orderData?.order_id) {
@@ -66,7 +70,7 @@ export const processSubscriptionPayment = async ({
       amount: orderData.amount,
       currency: orderData.currency || 'INR',
       name: 'PrintWithQR',
-      description: isYearly ? 'Annual Print Shop Plan (₹599/year)' : 'Monthly Print Shop Plan (₹99/month)',
+      description: selected.description,
       order_id: orderData.order_id,
       prefill: {
         contact: phone || localStorage.getItem('saved_phone') || '',
@@ -102,8 +106,7 @@ export const processSubscriptionPayment = async ({
             throw new Error(verifyData.error || 'Payment verification failed on server.');
           }
 
-          alert(`🎉 Payment Successful! Your ${isYearly ? 'Annual' : 'Monthly'} plan is now active.`);
-          if (onSuccess) onSuccess(verifyData?.expiresAt);
+          if (onSuccess) onSuccess(verifyData?.expiresAt ?? null, verifyData);
         } catch (err) {
           console.error('[payment-util] Verification error:', err);
           alert(err.message || 'Payment verification error. Please contact support.');

@@ -17,7 +17,7 @@ Storage has no broad browser read/write policies. Uploads use exact-object signe
 
 ## Queue and retention
 
-Waiting jobs have a ten-minute queue lifetime. Taking a job into Printing and later completing/cancelling it follows the state rules in the API. File access also checks expiry before issuing a URL. The cleanup worker removes eligible objects through Storage, marks `file_deleted_at` and retains order history. Database-only deletion of Storage metadata is not a substitute for that worker.
+Each submitted file has one deadline, one hour after submission (`api/_lib/queue-clock.js`). Moving a job to Printing, Done or Cancelled does not reset it. Jobs still Pending or Printing at the deadline are cancelled as expired. File access also checks expiry before issuing a URL. The cleanup worker removes eligible objects through Storage, marks `file_deleted_at` and retains order history. Database-only deletion of Storage metadata is not a substitute for that worker.
 
 ## Subscriptions
 

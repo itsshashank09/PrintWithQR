@@ -1,6 +1,7 @@
 import { provisionOwner, isAdmin } from './_lib/security.js';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { subscriptionExpiry, verifiedOrderPlan, hasLifetimePlan } from './_lib/subscription-plans.js';
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -107,36 +108,35 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Order validation failed with payment gateway.' });
     }
 
-    // 3. Determine verified plan and duration strictly from the verified Razorpay order amount
-    // Monthly: 9900 paise (₹99) -> 30 days
-    // Yearly: 59900 paise (₹599) -> 365 days
-    let verifiedPlan = null;
-    let durationDays = 0;
-
-    const orderAmount = Number(rzpOrder.amount);
-    if (orderAmount === 59900) {
-      verifiedPlan = 'yearly';
-      durationDays = 365;
-    } else if (orderAmount === 9900) {
-      verifiedPlan = 'monthly';
-      durationDays = 30;
-    } else {
-      console.warn('[verify-payment] Order amount does not match known plans:', orderAmount);
+    // A client-supplied plan or amount cannot activate a different entitlement.
+    const plan = verifiedOrderPlan(rzpOrder);
+    if (!plan) {
       return res.status(400).json({ error: 'Order amount does not correspond to any valid subscription plan.' });
     }
+    const verifiedPlan = plan.id;
+    const expiresAtIso = subscriptionExpiry(plan);
 
-    const expiresAtIso = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+    const paymentResponse = await fetch(`https://api.razorpay.com/v1/payments/${paymentIdStr}`, {
+      headers: { Authorization: `Basic ${basicAuthToken}` }
+    });
+    if (!paymentResponse.ok) return res.status(502).json({ error: 'Could not verify payment status with the payment gateway.' });
+    const payment = await paymentResponse.json();
+    if (payment.id !== paymentIdStr || payment.order_id !== orderIdStr || payment.amount !== plan.amount || payment.currency !== 'INR' || payment.status !== 'captured' || payment.captured !== true || Number(payment.amount_refunded || 0) !== 0) {
+      return res.status(409).json({ error: 'Payment is not fully captured for this plan. Please wait and retry verification, or contact support.' });
+    }
 
     const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
     // 4. Replay Attack Prevention: Verify this razorpay_payment_id has never been used before
-    const { data: existingPayment } = await adminClient
+    const { data: existingPayment, error: paymentLookupError } = await adminClient
       .from('shops')
       .select('id, razorpay_payment_id, subscription_expires_at')
       .eq('razorpay_payment_id', paymentIdStr)
       .maybeSingle();
+
+    if (paymentLookupError) return res.status(503).json({ error: 'Unable to check payment history. Please retry verification.' });
 
     if (existingPayment) {
       console.warn('[verify-payment] Replay attempt detected with payment ID:', paymentIdStr);
@@ -151,6 +151,7 @@ export default async function handler(req, res) {
     let targetShopId = null;
 
     if (pendingRegistration) {
+      if (rzpOrder.notes?.shop_id) return res.status(403).json({ error: 'This payment order belongs to an existing business.' });
       // Flow A: New Registration
       const cleanPhone = String(pendingRegistration.phone || '').replace(/\D/g, '');
       const rawPassword = String(pendingRegistration.password || '');
@@ -250,9 +251,13 @@ export default async function handler(req, res) {
       }
 
       // Verify target shop exists
+      if (rzpOrder.notes?.shop_id && rzpOrder.notes.shop_id !== targetShopId) {
+        return res.status(403).json({ error: 'This payment order belongs to a different business.' });
+      }
+
       const { data: targetShop, error: fetchShopErr } = await adminClient
         .from('shops')
-        .select('id, name')
+        .select('id, name, subscription_plan')
         .eq('id', targetShopId)
         .maybeSingle();
 
@@ -260,20 +265,25 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Target shop account not found.' });
       }
 
+      if (hasLifetimePlan(targetShop)) {
+        return res.status(409).json({ error: 'This business already has a lifetime plan. No renewal payment is needed. Contact support if you have already paid again.' });
+      }
+
       // Update shop subscription record
-      const { error: updateErr } = await adminClient.from('shops').update({
+      const { data: updatedShop, error: updateErr } = await adminClient.from('shops').update({
         is_paid: 1,
         subscription_status: 'active',
         subscription_plan: verifiedPlan,
         subscription_expires_at: expiresAtIso,
         razorpay_order_id: orderIdStr,
         razorpay_payment_id: paymentIdStr
-      }).eq('id', targetShopId);
+      }).eq('id', targetShopId).or('subscription_plan.is.null,subscription_plan.neq.lifetime').select('id').maybeSingle();
 
       if (updateErr) {
         console.error('[verify-payment] Shop subscription update error:', updateErr.message);
         return res.status(500).json({ error: 'Failed to update shop subscription record.' });
       }
+      if (!updatedShop) return res.status(409).json({ error: 'The plan changed during verification. Refresh your account or contact support; no lifetime access was overwritten.' });
     }
 
     return res.status(200).json({
@@ -282,7 +292,7 @@ export default async function handler(req, res) {
       shopId: targetShopId,
       plan: verifiedPlan,
       expiresAt: expiresAtIso,
-      message: `Payment verified and ${verifiedPlan === 'yearly' ? 'Annual' : 'Monthly'} subscription activated successfully.`
+      message: `Payment verified and ${plan.name} plan activated successfully.${verifiedPlan === 'lifetime' ? ' No renewal fee.' : ''}`
     });
 
   } catch (err) {

@@ -1,4 +1,5 @@
 // Status capabilities only. Never persist documents, filenames or Storage URLs.
+import { MAX_UPLOAD_FILES } from '../../api/_lib/upload-limits.js';
 export const RECEIPT_KEY = 'pwqr.customer.receipts.v1';
 export const RECEIPT_TTL = 7 * 24 * 60 * 60 * 1000;
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
@@ -10,14 +11,14 @@ export function readReceipts(store = storage('localStorage'), now = Date.now()) 
   try {
     const rows = JSON.parse(get(store, RECEIPT_KEY) || '[]');
     if (!Array.isArray(rows)) { put(store, RECEIPT_KEY, '[]'); return []; }
-    const kept = rows.filter(row => validOrderToken(row?.token) && validId(row.shopId) && Array.isArray(row.orderIds) && row.orderIds.length > 0 && row.orderIds.length <= 10 && row.orderIds.every(validId) && Number.isFinite(row.createdAt) && row.createdAt <= now && row.createdAt + RECEIPT_TTL > now).slice(0, 20)
+    const kept = rows.filter(row => validOrderToken(row?.token) && validId(row.shopId) && Array.isArray(row.orderIds) && row.orderIds.length > 0 && row.orderIds.length <= MAX_UPLOAD_FILES && row.orderIds.every(validId) && Number.isFinite(row.createdAt) && row.createdAt <= now && row.createdAt + RECEIPT_TTL > now).slice(0, 20)
       .map(({ shopId, orderIds, token, createdAt }) => ({ shopId, orderIds, token, createdAt }));
     if (JSON.stringify(kept) !== JSON.stringify(rows)) put(store, RECEIPT_KEY, JSON.stringify(kept));
     return kept;
   } catch { put(store, RECEIPT_KEY, '[]'); return []; }
 }
 export function saveReceipt({ shopId, orderIds, token }, store = storage('localStorage'), now = Date.now()) {
-  if (!validId(shopId) || !validOrderToken(token) || !Array.isArray(orderIds) || !orderIds.length || orderIds.length > 10 || !orderIds.every(validId)) return false;
+  if (!validId(shopId) || !validOrderToken(token) || !Array.isArray(orderIds) || !orderIds.length || orderIds.length > MAX_UPLOAD_FILES || !orderIds.every(validId)) return false;
   const existing = readReceipts(store, now);
   const receipt = { shopId, orderIds: [...new Set(orderIds)], token, createdAt: existing.find(row => row.token === token)?.createdAt ?? now };
   return put(store, RECEIPT_KEY, JSON.stringify([receipt, ...existing.filter(row => row.token !== token)].slice(0, 20)));

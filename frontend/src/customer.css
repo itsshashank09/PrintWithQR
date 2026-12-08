@@ -95,3 +95,9 @@
   .customer-actions > .neo-btn { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.whatsapp-choice .channel-card { display: grid; gap: 14px; padding: 22px; margin-top: 22px; }
+.whatsapp-choice .channel-card > svg { color: var(--accent); }
+.whatsapp-choice .channel-card h3, .whatsapp-choice .channel-card p { margin: 0; }
+.whatsapp-choice .channel-card p, .whatsapp-choice .channel-card small { color: var(--text-secondary); line-height: 1.6; }
+.whatsapp-choice .channel-card .btn-floating-dots, .whatsapp-open { width: 100%; min-height: 54px; justify-content: center; }
+.whatsapp-open { display: flex; align-items: center; gap: 10px; text-decoration: none; }

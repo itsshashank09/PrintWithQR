@@ -2,6 +2,12 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm ci",
+  "regions": ["hnd1"],
+  "functions": {
+    "api/platform.js": {
+      "maxDuration": 300
+    }
+  },
   "headers": [
     {
       "source": "/api/:path*",

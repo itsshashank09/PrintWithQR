@@ -5,6 +5,7 @@ import { RECEIPT_KEY, readTrackingToken, saveReceipt, receiptLink, forgetReceipt
 import LoadingSpinner from '../components/LoadingSpinner';
 import { isArchiveOrder } from '../utils/dashboardOrders.mjs';
 import '../customer.css';
+import { orderStatusLabel } from '../../api/_lib/queue-clock.js';
 
 const money = amount => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(amount || 0));
 const statusInfo = {
@@ -12,6 +13,7 @@ const statusInfo = {
   Printing: { icon: Printer, label: 'Being handled by the counter', text: 'Staff have started this job. They will confirm when printing is complete.' },
   Completed: { icon: CheckCircle, label: 'Ready to collect', text: 'The counter marked this file completed.' },
   Cancelled: { icon: XCircle, label: 'Cancelled', text: 'Ask the counter staff if you need help with this file.' },
+  Unmarked: { icon: Clock, label: 'Unmarked', text: 'The one-hour timer ended before the counter marked this job completed or cancelled. Its stored file has expired. Ask the counter about your printout.' },
 };
 
 export default function OrderStatus() {
@@ -96,12 +98,13 @@ export default function OrderStatus() {
     <header className="customer-header"><span className="customer-brand"><Printer size={23} />PrintWithQR</span><h1>{done ? 'Your order summary' : 'Your files are at the counter'}</h1><p>{orders.length} {orders.length === 1 ? 'file' : 'files'} submitted to <strong>{shopName}</strong>.</p></header>
     <section className="neo-card customer-card receipt-total"><div><span>{archiveCount ? 'ZIP price confirmed by the shop' : 'Total for all submitted files'}<br /><small>{orders.length} files{!onlyArchives && ` · ${totalPages} counted pages to print`}</small></span><strong>{onlyArchives ? 'At counter' : <>{money(total)}{archiveCount > 0 && <small> + ZIP price</small>}</>}</strong></div><p>Pay the business directly. The staff handle printing and collection.{archiveCount > 0 && ' ZIP pages and prices are confirmed with you at the counter.'}</p></section>
     {orders.map((order, index) => {
-      const info = statusInfo[order.status] || statusInfo.Pending, Icon = info.icon;
+      const label = orderStatusLabel(order);
+      const info = statusInfo[label] || statusInfo.Pending, Icon = info.icon;
       const archive = isArchiveOrder(order);
       return <section className="neo-card customer-card receipt-file" key={order.id}>
         <div className="receipt-file-heading"><FileText size={24} /><h2>{order.file_name || `File ${index + 1}`}</h2><strong>{archive ? 'Price at counter' : money(order.total_amount)}</strong></div>
         <p>{archive ? 'ZIP sent unchanged · download only · contents checked by the shop' : <>{order.pages_to_print} pages · {order.print_type === 'color' ? 'Colour' : 'B&W'} · {order.paper_size} · {order.duplex ? 'Double sided' : 'Single sided'}</>}</p>
-        <div className={`receipt-status status-${String(order.status).toLowerCase()}`}><Icon size={20} /><strong>{archive && order.status === 'Completed' ? 'Handled by the counter' : info.label}</strong></div><p>{order.status === 'Cancelled' && order.print_options?.queueExpiredAt ? 'The counter did not handle this file within 10 minutes. The order expired and its stored document is scheduled for deletion. Scan the QR code to send it again if needed.' : archive && order.status === 'Completed' ? 'The shop marked this ZIP handled. Its stored copy expires after 10 minutes.' : info.text}</p>
+        <div className={`receipt-status status-${label.toLowerCase()}`}><Icon size={20} /><strong>{archive && order.status === 'Completed' ? 'Handled by the counter' : info.label}</strong></div><p>{archive && order.status === 'Completed' ? 'The shop marked this ZIP handled. Its stored copy still expires one hour after submission.' : info.text}</p>
         <div className="receipt-order-number"><span>Order number</span><code>{order.id}</code></div>
       </section>;
     })}
@@ -109,6 +112,6 @@ export default function OrderStatus() {
     <div className="receipt-refresh"><span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</span><button className="neo-btn" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} />Refresh status</button></div>
     {error && <div className="customer-notice" role="status"><AlertCircle size={20} /><p>{error} Your last confirmed status is shown above.</p></div>}
     {shopId && shopId !== 'tracking-only' && <a className="neo-btn new-print-order" href={'/shop/' + encodeURIComponent(shopId)}>Print more files at this counter</a>}
-    <p className="customer-footnote">Waiting files expire 10 minutes after submission. Jobs already in Printing are preserved. Completed or manually cancelled documents expire 10 minutes later. This receipt can remain available after the files are deleted.</p>
+    <p className="customer-footnote">All submitted files expire after one hour. Printing, Done and Cancel do not extend this deadline. This receipt can remain available after the files are deleted.</p>
   </main>;
 }

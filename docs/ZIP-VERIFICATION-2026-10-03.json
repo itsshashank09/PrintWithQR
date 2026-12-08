@@ -1,0 +1,23 @@
+{
+  "verifiedAt": "2026-10-03T07:59:43.008Z",
+  "base": "https://frontend-1o41y8ku1-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "checks": [
+    "ZIP has unknown pages and price rather than one page or ₹0",
+    "ZIP directory metadata verified without extracting files",
+    "normal PDF still uses actual pages and the shop rate",
+    "retry reuses the same ZIP/PDF orders",
+    "ZIP consumes one trial submission unit; PDF consumes actual pages",
+    "private receipt identifies ZIP pricing without exposing storage paths",
+    "authorized owner downloads the original unchanged ZIP",
+    "anonymous callers cannot obtain ZIP download links",
+    "another account cannot obtain the ZIP download link",
+    "ZIP print preparation is rejected; download access is retained",
+    "normal PDF cannot skip its printing state",
+    "owner can mark ZIP Done directly; ZIP cannot start printing",
+    "new ZIP download access expires ten minutes after completion",
+    "ZIP Cancel starts the existing retention countdown",
+    "non-ZIP contents are rejected before creating an order"
+  ],
+  "note": "Generated resources only; no browser or real customer documents."
+}

@@ -1,11 +1,12 @@
 import { authorizeShop, BUCKET, fail, fileKeys } from './security.js';
 import { documentSeconds, QUEUE_WAIT_MS } from './queue-clock.js';
+import { MAX_UPLOAD_FILES } from './upload-limits.js';
 
 // One request authorizes the entire batch before signing any document.
 export async function signedFileBatch(client, userId, files, { startPrinting = false } = {}) {
   if (typeof startPrinting !== 'boolean') throw fail(400, 'Invalid print preparation request.');
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-  if (!Array.isArray(files) || !files.length || files.length > 20 || files.some(file => !file || typeof file.orderId !== 'string' || !uuid.test(file.orderId) || !Number.isInteger(file.index) || file.index < 0 || file.index >= 20)) throw fail(400, 'Select 1–20 valid document references.');
+  if (!Array.isArray(files) || !files.length || files.length > MAX_UPLOAD_FILES || files.some(file => !file || typeof file.orderId !== 'string' || !uuid.test(file.orderId) || !Number.isInteger(file.index) || file.index < 0 || file.index >= 20)) throw fail(400, 'Select 1–25 valid document references.');
   const ids = [...new Set(files.map(file => file.orderId))];
   const { data: orders, error } = await client.from('orders').select('id,shop_id,file_path,status,created_at,completed_at,file_deleted_at,print_options').in('id', ids);
   if (error) throw fail(503, 'Unable to verify documents.');

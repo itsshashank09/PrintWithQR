@@ -5,7 +5,7 @@ import { dashboardGroups, fetchGroupFiles, orderFiles } from '../utils/dashboard
 import { platform } from '../utils/platform';
 import { initialisePrintWindow, prepareImagePrint } from '../utils/imagePrint.mjs';
 import { individualDownloads, triggerDownloads } from '../utils/imageDownloads.mjs';
-import { waitingDeadline, waitingExpired } from '../../api/_lib/queue-clock.js';
+import { documentDeadline, waitingExpired, countdownSeconds } from '../../api/_lib/queue-clock.js';
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value);
 
 export default function PrintQueue({ orders, refresh, printPdf, savePdf }) {
@@ -108,7 +108,7 @@ export default function PrintQueue({ orders, refresh, printPdf, savePdf }) {
     }
   }
   return <>
-    <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>Waiting files expire after 10 minutes. Start Print to keep a job active. For ZIPs, mark Done once handled. Downloading does not stop the timer.</p>
+    <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>Every file expires one hour after submission. Printing, Done and Cancel do not reset the timer. Unfinished jobs move to saved history as Unmarked.</p>
     {notice && <div className="neo-card-inset" role="status" aria-live="polite" style={{ padding: '14px', marginBottom: '18px' }}><p>{notice}</p>{busy && abort.current && <button className="neo-btn" onClick={() => abort.current?.abort()}>Cancel preparation</button>}</div>}
     {!groups.length ? <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-secondary)' }}>No active print jobs in queue.</div> : <div className="neo-table-wrapper"><table className="neo-table">
       <thead><tr><th>Order ID</th><th>Details</th><th>Pricing</th><th>Status</th><th>Actions</th></tr></thead>
@@ -116,6 +116,7 @@ export default function PrintQueue({ orders, refresh, printPdf, savePdf }) {
         <td style={{ fontWeight: 600, maxWidth: '210px', overflowWrap: 'anywhere' }}>
           {group.groupOrders.length > 1 && <strong style={{ display: 'block', color: 'var(--accent)' }}>Image group</strong>}
           <code>{group.id}</code>{group.groupOrders.length > 1 && <small style={{ display: 'block' }}>{group.groupOrders.length} orders · one submission</small>}
+          {group.print_options?.source === 'whatsapp' && <small style={{ display: 'block', color: 'var(--accent)' }}>Via WhatsApp{group.print_options.convertedFrom ? ` · ${group.print_options.convertedFrom.toUpperCase()} converted to PDF` : ''}</small>}
         </td>
         <td>
           <details><summary style={{ cursor: 'pointer', fontWeight: 600 }}>{group.files.length} {group.isImageGroup ? group.files.length === 1 ? 'image' : 'images' : 'document'} · {group.files[0]?.name || 'Document'}</summary><ul style={{ paddingLeft: '20px', marginTop: '10px', maxWidth: '280px', overflowWrap: 'anywhere' }}>{group.files.map(file => <li key={file.orderId + ':' + file.index}>{file.name}</li>)}</ul></details>
@@ -127,17 +128,16 @@ export default function PrintQueue({ orders, refresh, printPdf, savePdf }) {
         </td>
         <td style={{ fontWeight: 600 }}>{group.isArchive ? 'Price confirmed at counter' : group.groupOrders.length > 1 ? group.groupOrders.map(order => <div key={order.id} style={{ marginBottom: '8px' }}><small style={{ display: 'block', color: 'var(--text-secondary)', maxWidth: '180px', overflowWrap: 'anywhere' }}>{orderFiles(order)[0]?.name} · {order.pages_to_print} {order.pages_to_print === 1 ? 'page' : 'pages'}</small>{money(order.total_amount)}</div>) : money(group.total_amount)}</td>
         <td><span className={'neo-badge status-' + group.status.toLowerCase()}>{group.statusLabel}</span>{(() => {
-          const deadlines = group.groupOrders.map(waitingDeadline).filter(deadline => deadline !== null);
-          if (!deadlines.length) return <small style={{ display: 'block', marginTop: '8px', color: 'var(--text-secondary)' }}>Timer stopped · printing started</small>;
-          const seconds = Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000));
-          return <div role="timer" aria-label="Time remaining before waiting files expire" style={{ marginTop: '8px', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: seconds <= 60 ? 'var(--danger-color)' : 'var(--text-secondary)' }}>{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}<small style={{ display: 'block', fontWeight: 400 }}>until waiting files expire</small></div>;
+          const firstToExpire = group.groupOrders.reduce((first, order) => documentDeadline(order) < documentDeadline(first) ? order : first);
+          const seconds = countdownSeconds(firstToExpire, now);
+          return <div role="timer" aria-label="Time remaining before files expire" style={{ marginTop: '8px', fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: seconds <= 60 ? 'var(--danger-color)' : 'var(--text-secondary)' }}>{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}<small style={{ display: 'block', fontWeight: 400 }}>until files expire</small></div>;
         })()}</td>
         <td><div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <button className="neo-btn" disabled={busy} onClick={() => action(group, 'download')} title={group.isImageGroup && group.files.length > 1 ? 'Download every original image separately' : 'Download original file'}><Download size={15} />{group.isImageGroup && group.files.length > 1 ? 'Download all images' : 'Download'}</button>
           {!group.isArchive && <>
           <FloatingDotsButton className="dashboard-print-button" disabled={busy} onClick={() => action(group, 'print')} title={group.isImageGroup ? 'Prepare every image before opening one print dialog' : 'Open PDF print preview'} icon={<Printer size={15} />}>{group.isImageGroup ? group.files.length > 1 ? 'Print all ' + group.files.length + ' images' : 'Print image' : 'Print PDF'}</FloatingDotsButton>
           </>}
-          {(group.status === 'Printing' || (group.isArchive && group.status === 'Pending')) && <button className="neo-btn neo-btn-success" disabled={busy} onClick={() => status(group, 'Completed')} title={group.isArchive ? 'Finish handling this ZIP and start its 10-minute deletion countdown' : 'Mark completed only after all printouts are finished'}><CheckCircle size={15} />{group.groupOrders.length > 1 ? 'Done — all images' : 'Done'}</button>}
+          {(group.status === 'Printing' || (group.isArchive && group.status === 'Pending')) && <button className="neo-btn neo-btn-success" disabled={busy} onClick={() => status(group, 'Completed')} title={group.isArchive ? 'Mark this ZIP handled. Its original one-hour expiry stays unchanged.' : 'Mark completed only after all printouts are finished'}><CheckCircle size={15} />{group.groupOrders.length > 1 ? 'Done — all images' : 'Done'}</button>}
           <button className="neo-btn neo-btn-danger" disabled={busy} onClick={() => status(group, 'Cancelled')} aria-label={group.groupOrders.length > 1 ? 'Cancel this image group' : 'Cancel this order'} title="Cancel the selected group"><XCircle size={16} /></button>
         </div></td>
       </tr>)}</tbody>

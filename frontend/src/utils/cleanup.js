@@ -1,3 +1,5 @@
+import { customerQueueStatus } from '../../api/_lib/queue-clock.js';
+
 /**
  * Client-Side Order History Synchronizer
  * Saves safe order metadata (excluding raw file links) into browser localStorage
@@ -21,7 +23,7 @@ export const syncOrdersToLocalStorage = (shopId, newOrders) => {
     // Merge new orders (strip out file_path URL for privacy)
     newOrders.forEach(o => {
       if (o && o.id) {
-        const orderCopy = { ...o };
+        const orderCopy = { ...customerQueueStatus(o) };
         delete orderCopy.file_path; // Remove file link so raw document is never saved in browser
         delete orderCopy.customer_access_hash;
         delete orderCopy.file_name;

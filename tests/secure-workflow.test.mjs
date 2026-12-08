@@ -41,13 +41,16 @@ test('cleanup filters expired waiting and eligible terminal files, keeps records
   globalThis.fetch=async(input,options={})=>{
     const url=new URL(String(input)),method=options.method||'GET';
     if(url.pathname==='/rest/v1/orders'&&method==='GET'){
-      if(url.searchParams.get('status')==='eq.Pending') {
+      if(url.searchParams.get('status')==='in.(Pending,Printing)') {
         assert.match(url.searchParams.get('created_at'),/^lte\./);return json([]);
       }
       assert.equal(url.searchParams.get('status'),'in.(Completed,Cancelled)');
-      assert.match(url.searchParams.get('or'),/completed_at\.lte\..*queueExpiredAt\.not\.is\.null/);
+      assert.equal(url.searchParams.get('or'),null);
+      assert.match(url.searchParams.get('created_at'),/^lte\./);
+      const cutoff=Date.parse(url.searchParams.get('created_at').slice(4));
+      assert.ok(Math.abs(Date.now()-cutoff-3600000)<2000,'cleanup uses the original one-hour deadline');
       assert.equal(url.searchParams.get('file_deleted_at'),'is.null');
-      return json([{id:'completed',shop_id:'shop-a',file_path:'shop-a/completed.pdf'}]);
+      return json([{id:'completed',shop_id:'shop-a',file_path:'shop-a/completed.pdf',status:'Completed',created_at:new Date(Date.now()-3601000).toISOString()}]);
     }
     if(url.pathname==='/rest/v1/print_upload_intents'&&method==='GET')return json([]);
     if(url.pathname==='/storage/v1/object/print-jobs'&&method==='DELETE'){
@@ -57,14 +60,47 @@ test('cleanup filters expired waiting and eligible terminal files, keeps records
     throw new Error('Unexpected cleanup operation: '+method+' '+url.pathname);
   };
   let res=response();await cleanup({method:'GET',headers:{authorization:'Bearer offline-cleanup-secret'}},res);
-  assert.equal(res.statusCode,200);assert.deepEqual(removed,['shop-a/completed.pdf']);assert.equal(marked,1);assert.equal(res.body.deletedOrdersCount,0);
+  assert.equal(res.statusCode,200);assert.deepEqual(removed,['shop-a/completed.pdf']);assert.equal(marked,1);assert.equal(res.body.deletedOrdersCount,0);assert.equal(res.body.retentionMinutes,60);
   globalThis.fetch=async(input,options={})=>{
     const url=new URL(String(input));
-    if(url.pathname==='/rest/v1/orders')return json(url.searchParams.get('status')==='eq.Pending'?[]:[{id:'completed',shop_id:'shop-a',file_path:'shop-a/completed.pdf'}]);
+    if(url.pathname==='/rest/v1/orders')return json(url.searchParams.get('status')==='in.(Pending,Printing)'?[]:[{id:'completed',shop_id:'shop-a',file_path:'shop-a/completed.pdf',status:'Completed',created_at:new Date(Date.now()-3601000).toISOString()}]);
     if(url.pathname==='/rest/v1/print_upload_intents')return json([]);
     if(options.method==='DELETE')return json({message:'Temporary failure'},500);
     throw new Error('Failed deletions must not be marked successful');
   };
   res=response();await cleanup({method:'GET',headers:{authorization:'Bearer offline-cleanup-secret'}},res);
   assert.equal(res.statusCode,503);assert.equal(res.body.success,false);assert.equal(res.body.failures,1);
+});
+
+test('owner APIs cannot sign expired files or rescue an expired Printing job with Done',async()=>{
+  const json=body=>Response.json(body), calls=[];
+  let row={id:'synthetic',shop_id:'shop-a',status:'Printing',created_at:new Date(Date.now()-3601000).toISOString(),file_path:'shop-a/generated.pdf'};
+  globalThis.fetch=async(input,options={})=>{
+    const url=new URL(String(input));calls.push({url,method:options.method||'GET'});
+    if(url.pathname==='/auth/v1/user')return json({id:'synthetic-owner'});
+    if(url.pathname==='/rest/v1/platform_admins')return json(null);
+    if(url.pathname==='/rest/v1/shop_members')return json({role:'owner'});
+    if(url.pathname==='/rest/v1/orders'&&(!options.method||options.method==='GET'))return json(row);
+    if(url.pathname==='/rest/v1/orders'&&options.method==='PATCH'){
+      assert.match(url.searchParams.get('created_at'),/^gt\./);
+      assert.ok(Math.abs(Date.now()-Date.parse(url.searchParams.get('created_at').slice(3))-3600000)<2000);
+      return json([]); // Deadline crossed after the initial read: conditional write loses.
+    }
+    if(url.pathname.startsWith('/storage/'))return json({signedURL:'/generated?token=synthetic'});
+    throw Error('Unexpected API test request');
+  };
+  const request=async(action,body)=>{
+    const res=response();await platform({method:'POST',headers:{authorization:'Bearer synthetic'},query:{action},body},res);return res;
+  };
+  for(const status of ['Pending','Printing','Completed','Cancelled']){
+    row={...row,status};
+    assert.equal((await request('file_url',{orderId:row.id})).statusCode,410,status);
+  }
+  row.status='Printing';
+  assert.equal((await request('status',{orderId:row.id,status:'Completed'})).statusCode,410);
+  assert.ok(!calls.some(call=>call.method==='PATCH'||call.url.pathname.startsWith('/storage/')));
+  row.created_at=new Date(Date.now()-3580000).toISOString();
+  const signed=await request('file_url',{orderId:row.id});
+  assert.equal(signed.statusCode,200);assert.ok(signed.body.expiresIn>0&&signed.body.expiresIn<=20);
+  assert.equal((await request('status',{orderId:row.id,status:'Completed'})).statusCode,409);
 });

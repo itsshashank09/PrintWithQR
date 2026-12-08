@@ -3,7 +3,7 @@
   --bg: #E0E5EC;
   --light: #FFFFFF;
   --dark: #A3B1C6;
-
+  
   /* Exactly ONE saturated accent */
   --accent: #5B7CFA;
   --accent-hover: #4869E8;
@@ -14,7 +14,7 @@
   --text-primary: #14171F;   /* Ratio > 11:1 against #E0E5EC */
   --text-secondary: #475266; /* Ratio > 7.1:1 against #E0E5EC */
   --text-muted: #64748B;
-
+  
   /* Semantic state indicators */
   --success: #10B981;
   --warning: #F59E0B;
@@ -80,7 +80,7 @@
   --text-primary: #F0F4F8;
   --text-secondary: #AAB8CA;
   --text-muted: #AAB8CA;
-
+  
   --success: #34D399;
   --warning: #FBBF24;
   --danger: #F87171;

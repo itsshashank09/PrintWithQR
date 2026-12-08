@@ -1,6 +1,9 @@
 import { SITE, PRIVATE_ROBOTS, SOCIALS, NAV, INDEXABLE_PATHS, POLICY_PATHS } from './site.mjs';
-import { pages } from './content.mjs';
+import { pages, CONTENT_UPDATED } from './content.mjs';
+import { SUBSCRIPTION_PLANS } from '../api/_lib/subscription-plans.js';
 
+// Link-preview image (1200x630). Regenerate it if the headline or plans shown in it change.
+const OG_IMAGE_ALT = 'PrintWithQR: scan and print with one QR code, every request in one queue. No app for customers, 10 free pages, no commission.';
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const floatingDots = `<span class="points_wrapper" aria-hidden="true">${'<i class="point"></i>'.repeat(10)}</span>`;
 const arrow = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
@@ -10,15 +13,27 @@ const link = ([label, href], className = '') => {
 };
 const linkList = links => `<ul class="related-links">${links.map(item => `<li>${link(item)}</li>`).join('')}</ul>`;
 
+// Prices come from the same plan list the checkout uses, so schema and checkout cannot disagree.
+const application = () => ({
+  '@type': 'SoftwareApplication', '@id': SITE + '/#application', name: 'PrintWithQR', url: SITE + '/',
+  applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser',
+  description: pages['/'].description, publisher: { '@id': SITE + '/#organization' },
+  featureList: ['QR code upload page for customers', 'PDF, PNG, JPEG and ZIP uploads', 'Page range, colour, paper size and double-sided options', 'Live order queue with new-order alerts', 'Private customer order tracking', 'Shop-set per-page rates'],
+  offers: [
+    { '@type': 'Offer', name: 'Free trial', description: '10 printed pages', price: '0', priceCurrency: 'INR', url: SITE + '/pricing' },
+    ...Object.values(SUBSCRIPTION_PLANS).map(plan => ({ '@type': 'Offer', name: plan.name, description: plan.description, price: String(plan.amount / 100), priceCurrency: 'INR', url: SITE + '/pricing' })),
+  ],
+});
+
 export function structuredData(path) {
   const page = pages[path];
   const url = SITE + path;
   const graph = [
-    { '@type': 'Organization', '@id': SITE + '/#organization', name: 'PrintWithQR', url: SITE + '/', logo: SITE + '/logo512.png', description: 'A QR-based print-ordering platform for businesses that receive customer documents at a staffed counter.', sameAs: SOCIALS.map(([, href]) => href), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'shxbuild@gmail.com', telephone: '+919483030043' } },
-    { '@type': 'WebSite', '@id': SITE + '/#website', name: 'PrintWithQR', url: SITE + '/', publisher: { '@id': SITE + '/#organization' } },
-    { '@type': 'WebPage', '@id': url + '#webpage', url, name: page.title, description: page.description, isPartOf: { '@id': SITE + '/#website' } },
+    { '@type': 'Organization', '@id': SITE + '/#organization', name: 'PrintWithQR', url: SITE + '/', logo: SITE + '/logo512.png', description: 'A QR-based print-ordering platform for businesses that receive customer documents at a staffed counter.', areaServed: { '@type': 'Country', name: 'India' }, sameAs: SOCIALS.map(([, href]) => href), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'shxbuild@gmail.com', telephone: '+919483030043', areaServed: 'IN' } },
+    { '@type': 'WebSite', '@id': SITE + '/#website', name: 'PrintWithQR', url: SITE + '/', inLanguage: 'en-IN', publisher: { '@id': SITE + '/#organization' } },
+    { '@type': path === '/contact' ? 'ContactPage' : 'WebPage', '@id': url + '#webpage', url, name: page.title, description: page.description, inLanguage: 'en-IN', dateModified: CONTENT_UPDATED, isPartOf: { '@id': SITE + '/#website' } },
   ];
-  if (path === '/') graph.push({ '@type': 'SoftwareApplication', '@id': SITE + '/#application', name: 'PrintWithQR', url: SITE + '/', applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser', description: page.description, publisher: { '@id': SITE + '/#organization' } });
+  if (path === '/' || path === '/pricing') graph.push(application());
   if (path === '/faq') graph.push({ '@type': 'FAQPage', mainEntity: page.sections.filter(section => section.heading.endsWith('?')).map(section => ({ '@type': 'Question', name: section.heading, acceptedAnswer: { '@type': 'Answer', text: section.paragraphs.join(' ') } })) });
   if (path !== '/') graph.push({ '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
@@ -29,8 +44,7 @@ export function structuredData(path) {
 
 const plans = `<section aria-labelledby="plans-title"><h2 id="plans-title">Choose your business plan</h2><div class="plans">
   <article class="card"><p class="eyebrow">TRY THE WORKFLOW</p><h3>Free trial</h3><p class="price">₹0</p><p>10 printed pages</p><p>Check your business QR code and order queue with sample files.</p>${link(['Start the business trial', '/register'], 'button')}</article>
-  <article class="card"><p class="eyebrow">MONTHLY</p><h3>30 days</h3><p class="price">₹99</p><p>Per business subscription</p><p>Continue using your QR upload page and order dashboard.</p>${link(['Register your business', '/register'], 'button')}</article>
-  <article class="card"><p class="eyebrow">YEARLY</p><h3>365 days</h3><p class="price">₹599</p><p>Per business subscription</p><p>A longer access period for your print-order workflow.</p>${link(['Get started with PrintWithQR', '/register'], 'button')}</article>
+  ${Object.values(SUBSCRIPTION_PLANS).map(plan => `<article class="card"><p class="eyebrow">${escapeHtml(plan.name.toUpperCase())}</p><h3>${escapeHtml(plan.period)}</h3><p class="price">${escapeHtml(plan.price)}</p><p>${escapeHtml(plan.billing)}</p><p>${plan.id === 'lifetime' ? 'Pay once for your business QR upload page and order dashboard. No expiry or renewal fee.' : 'Continue using your QR upload page and order dashboard.'}</p>${link([plan.id === 'lifetime' ? 'Get lifetime access' : 'Register your business', '/register'], 'button')}</article>`).join('')}
 </div></section>`;
 
 const heroShowcase = `<aside class="hero-showcase" aria-label="Illustration of a PrintWithQR order">
@@ -63,9 +77,9 @@ export function renderPage(path) {
   ${indexable ? `<link rel="canonical" href="${canonical}">` : ''}
   <meta property="og:site_name" content="PrintWithQR"><meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}">
-  <meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/logo512.png"><meta property="og:image:alt" content="PrintWithQR logo">
-  <meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(page.title)}">
-  <meta name="twitter:description" content="${escapeHtml(page.description)}"><meta name="twitter:image" content="${SITE}/logo512.png">
+  <meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/og-image.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escapeHtml(OG_IMAGE_ALT)}">
+  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(page.title)}">
+  <meta name="twitter:description" content="${escapeHtml(page.description)}"><meta name="twitter:image" content="${SITE}/og-image.png"><meta name="twitter:image:alt" content="${escapeHtml(OG_IMAGE_ALT)}">
   ${indexable ? `<script type="application/ld+json">${JSON.stringify(structuredData(path)).replace(/</g, '\\u003c')}</script>` : ''}`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,7 +93,7 @@ export function renderPage(path) {
 <main id="main" class="wrap">
 ${home ? '' : `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">${page.label}</li></ol></nav>`}
 ${isDraft ? '<aside class="draft-notice"><strong>Draft for owner review</strong><p>This page is excluded from search indexing. It is not an effective policy. Business details and policy decisions are still awaiting approval.</p></aside>' : ''}
-<section class="hero ${home ? 'hero-home' : ''}"><div class="hero-copy"><p class="eyebrow">${page.eyebrow || 'PRINTWITHQR / ' + page.label.toUpperCase()}</p><h1>${home ? 'One QR code.<br><span class="hero-highlight">Every print request in one queue.</span>' : escapeHtml(page.h1)}</h1><p class="intro">${escapeHtml(page.intro)}</p>
+<section class="hero ${home ? 'hero-home' : ''}"><div class="hero-copy"><p class="eyebrow">${page.eyebrow || 'PRINTWITHQR / ' + page.label.toUpperCase()}</p><h1>${home ? `${escapeHtml(page.h1Lead)}<br><span class="hero-highlight">${escapeHtml(page.h1Highlight)}</span>` : escapeHtml(page.h1)}</h1><p class="intro">${escapeHtml(page.intro)}</p>
 ${home ? `<div class="hero-actions">${link(['Start your business trial', '/register/start'], 'button primary')}${link(['See how it works', '/how-it-works'], 'button')}</div><p class="hero-note">For print shops · Cyber cafés · Hospital print desks</p>` : ''}</div>
 ${home ? heroShowcase : ''}</section>
 ${page.pricing ? plans : ''}
@@ -112,8 +126,8 @@ The business registers and displays its QR code. Customers scan that QR, upload 
 - Intended operators: print/Xerox shops, cyber cafés, offices, schools, hotels, clinics, hospital print desks and other staffed business counters.
 - Printing options: page selection, black-and-white or colour, paper size and duplex instructions. The operator confirms settings in the physical printer's print dialog.
 - Businesses set print rates and collect printing payments directly. A platform subscription does not include paper, ink or printing.
-- Trial: 10 printed pages. Paid access: ₹99 for 30 days or ₹599 for 365 days per business.
-- Customer files are private working copies. Only authorized shop staff can obtain short-lived document links. Completed/cancelled files become eligible for deletion after 10 minutes; a scheduled worker retries removal. Pending/printing files are preserved. Local downloads and physical copies remain under the business's control.
+- Trial: 10 printed pages. Paid access per business: ₹99 for 30 days, ₹599 for 365 days, or ₹1,999 once for lifetime access with no expiry or renewal fee.
+- Customer files are private working copies. Only authorized shop staff can obtain short-lived document links. Every submitted file expires one hour after submission, regardless of Printing, Done or Cancel. Expired unfinished jobs appear as Unmarked in saved history. A minutely worker removes expired stored files and retries failures. Local downloads and physical copies remain under the business's control.
 
 ## Public information
 

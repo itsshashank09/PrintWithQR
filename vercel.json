@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm --prefix frontend run build",
+  "buildCommand": "cd frontend && npm install && npm run build",
   "outputDirectory": "frontend/dist",
   "headers": [
     {
@@ -16,10 +16,14 @@
       ]
     }
   ],
+  "functions": {
+    "api/platform.js": {
+      "maxDuration": 300
+    }
+  },
   "git": {
     "deploymentEnabled": {
       "main": false
     }
-  },
-  "installCommand": "npm ci && npm --prefix frontend ci"
+  }
 }

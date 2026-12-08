@@ -38,8 +38,9 @@ test('no part of a batch is signed when any document is unauthorized, expired, m
     [[order(idA),order(idB)],{authorized:false},refs,403],
     [[order(idA),order(idB,{shop_id:'other-shop'})],{},refs,403],
     [[order(idA),order(idB,{file_deleted_at:new Date().toISOString()})],{},refs,410],
-    [[order(idA),order(idB,{status:'Completed',completed_at:new Date(Date.now()-601000).toISOString()})],{},refs,410],
-    [[order(idA),order(idB,{status:'Cancelled',completed_at:null})],{},refs,410],
+    [[order(idA),order(idB,{status:'Completed',created_at:new Date(Date.now()-3601000).toISOString(),completed_at:new Date().toISOString()})],{},refs,410],
+    [[order(idA),order(idB,{status:'Printing',created_at:new Date(Date.now()-3601000).toISOString()})],{},refs,410],
+    [[order(idA),order(idB,{status:'Cancelled',print_options:{queueExpiredAt:new Date().toISOString(),completionUnmarked:true}})],{},refs,410],
     [[order(idA)],{},refs,404],
     [[order(idA),order(idB,{file_path:'other-shop/private.png'})],{},refs,403],
     [[order(idA),order(idB)],{},[{orderId:idA,index:2}],400],
@@ -59,7 +60,19 @@ test('authorized print preparation marks only the selected pending jobs, and ret
   const conflict=fake([order(idA),order(idB)],{conflict:true});await assert.rejects(signedFileBatch(conflict.client,'owner',refs,{startPrinting:true}),error=>error.status===409);
 });
 test('batch URL lifetime respects remaining retention; signing failure returns no partial URLs',async()=>{
-  const {client,signed}=fake([order(idA),order(idB,{status:'Completed',completed_at:new Date(Date.now()-580000).toISOString()})]);
+  const {client,signed}=fake([order(idA),order(idB,{status:'Completed',created_at:new Date(Date.now()-3580000).toISOString(),completed_at:new Date().toISOString()})]);
   await signedFileBatch(client,'owner',refs);assert.ok(signed[0].ttl>=1&&signed[0].ttl<=20);
   const missing=fake([order(idA),order(idB)],{missingFile:true});await assert.rejects(signedFileBatch(missing.client,'owner',refs),error=>error.status===410);
+});
+
+test('Printing retries and manually cancelled downloads use the original submission deadline',async()=>{
+  const row=order(idA,{created_at:new Date(Date.now()-3550000).toISOString()});
+  const {client,signed,updates}=fake([row]);
+  for(let n=0;n<2;n++)await signedFileBatch(client,'owner',[{orderId:idA,index:0}],{startPrinting:true});
+  assert.equal(updates.length,1);
+  assert.equal(row.status,'Printing');
+  assert.ok(signed.every(call=>call.ttl>0&&call.ttl<=50));
+  const cancelled=fake([order(idA,{status:'Cancelled',created_at:row.created_at,completed_at:new Date().toISOString()})]);
+  await signedFileBatch(cancelled.client,'owner',[{orderId:idA,index:0}]);
+  assert.ok(cancelled.signed[0].ttl<=50);
 });

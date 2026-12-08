@@ -1,0 +1,21 @@
+{
+  "verifiedAt": "2026-10-03T10:18:49.264Z",
+  "base": "https://frontend-bx7kfamfo-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "checks": [
+    "expired PNG/PDF/ZIP cannot download, print, or escape cancellation via owner status updates",
+    "private receipt reports queue expiry before cron, without exposing document paths",
+    "waiting signed link lifetime is capped at the remaining queue time",
+    "download does not stop or reset the queue timer",
+    "stale cleanup cannot cancel a job that has entered Printing",
+    "server conditionally cancels expired generated.png",
+    "server conditionally cancels expired generated.pdf",
+    "server conditionally cancels expired generated.zip",
+    "real cleanup eligibility query selects expired fixtures immediately, with no second ten-minute wait",
+    "expired synthetic PNG/PDF/ZIP are physically deleted; Printing files remain in Storage",
+    "cancelled history stays; physical file deletion is recorded",
+    "Printing jobs remain authorized beyond ten minutes",
+    "Done still allows the existing ten-minute completion retention"
+  ],
+  "note": "Only generated fixtures accessed/deleted. Live cleanup endpoint and cron never invoked or changed."
+}

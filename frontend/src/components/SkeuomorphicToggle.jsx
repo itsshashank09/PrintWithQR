@@ -68,7 +68,7 @@ export const SkeuomorphicToggle = ({
         tabIndex={disabled ? -1 : 0}
       />
 
-      <span
+      <span 
         className={`skeuo-toggle-track ${checked ? 'checked' : ''}`}
         aria-hidden="true"
       >
@@ -106,7 +106,7 @@ export const SkeuomorphicToggle = ({
             </span>
           )}
           {description && (
-            <span
+            <span 
               style={{ 
                 fontSize: size === 'sm' ? '0.72rem' : '0.78rem', 
                 color: 'var(--text-secondary)', 

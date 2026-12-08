@@ -1,0 +1,29 @@
+{
+  "verifiedAt": "2026-10-03T05:18:19.619Z",
+  "base": "https://frontend-hl2rjg9r0-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "checks": [
+    "multi-image creation and exact retry produce one order per image without duplicates",
+    "same submission becomes one image group; another customer remains separate",
+    "server preserves the original image selection order",
+    "group total and page count aggregate existing server prices",
+    "another shop cannot read the grouped orders",
+    "another shop cannot authorize any image in the group",
+    "another shop cannot authorize the batch or obtain partial URLs",
+    "anonymous batch access is denied",
+    "denied preparation and read-only downloads do not change job status",
+    "owner bulk preparation retrieves only all three generated images with original bytes",
+    "one action requests three separate original image downloads with unique names",
+    "temporary download resources are released",
+    "all member jobs move to Printing while retaining individual records",
+    "completed images leave the active group",
+    "expired images remain inaccessible through bulk preparation",
+    "one expired image prevents authorization of the entire batch"
+  ],
+  "timings": {
+    "previousSequentialMs": 6734,
+    "batchParallelMs": 2199,
+    "idempotentStatusRetryMs": 2844
+  },
+  "note": "Generated synthetic one-pixel PNGs only. Network preparation timing does not establish performance for large images or native printer rendering. No browser was opened."
+}

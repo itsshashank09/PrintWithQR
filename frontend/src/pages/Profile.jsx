@@ -7,6 +7,8 @@ import { supabase } from '../supabaseClient';
 import { processSubscriptionPayment } from '../utils/payment';
 import { FloatingDotsButton, GradientBeamButton } from '../components/RectangleButtons';
 import { SkeuomorphicToggle } from '../components/SkeuomorphicToggle';
+import WhatsAppSettings from '../components/WhatsAppSettings';
+import { getSubscriptionPlan } from '../../api/_lib/subscription-plans.js';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -25,6 +27,7 @@ const Profile = () => {
   // Subscription state
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState('active');
+  const [subscriptionPlan, setSubscriptionPlan] = useState('free');
   const [isPaid, setIsPaid] = useState(1);
   const [freePrintsAllowed, setFreePrintsAllowed] = useState(10);
   const [freePrintsUsed, setFreePrintsUsed] = useState(0);
@@ -68,6 +71,7 @@ const Profile = () => {
 
       setSubscriptionExpiresAt(shopData.subscription_expires_at || null);
       setSubscriptionStatus(shopData.subscription_status || 'active');
+      setSubscriptionPlan(shopData.subscription_plan || 'free');
       setIsPaid(shopData.is_paid ?? 1);
       setFreePrintsAllowed(Number(shopData.free_prints_allowed ?? 10));
       setFreePrintsUsed(Number(shopData.free_prints_used ?? 0));
@@ -92,8 +96,9 @@ const Profile = () => {
       name,
       setLoading: setUpgradingPlan,
       onSuccess: (newExpiry) => {
-        if (newExpiry) setSubscriptionExpiresAt(newExpiry);
-        setMessage(`✨ Successfully upgraded to ${planType === 'monthly' ? 'Monthly' : 'Annual'} Plan! Your subscription has been extended.`);
+        setSubscriptionExpiresAt(newExpiry);
+        setSubscriptionPlan(planType);
+        setMessage(planType === 'lifetime' ? 'Lifetime plan activated. No expiry or renewal fee.' : `${getSubscriptionPlan(planType).name} plan activated successfully.`);
         fetchProfile();
       },
       onError: (errMsg) => {
@@ -167,6 +172,7 @@ const Profile = () => {
   };
 
   const daysLeft = getDaysRemaining(subscriptionExpiresAt);
+  const isLifetime = subscriptionPlan === 'lifetime';
 
   return (
     <div className="neo-container" style={{ padding: '30px 20px', maxWidth: '820px' }}>
@@ -202,15 +208,15 @@ const Profile = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                   <ShieldCheck size={22} style={{ color: 'var(--accent-color)' }} />
                   <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>Subscription & Free Print Status</h3>
-                  <span className={`neo-badge ${subscriptionStatus === 'free' ? 'status-warning' : daysLeft !== null && daysLeft <= 3 ? 'status-cancelled' : 'status-completed'}`} style={{ fontSize: '0.78rem', padding: '4px 10px' }}>
-                    {subscriptionStatus === 'free' ? 'Free Trial' : daysLeft !== null && daysLeft <= 0 ? 'Expired' : daysLeft !== null && daysLeft <= 3 ? 'Expiring Soon' : 'Active'}
+                  <span className={`neo-badge ${subscriptionStatus === 'free' ? 'status-warning' : subscriptionStatus !== 'active' || isPaid !== 1 || daysLeft !== null && daysLeft <= 3 ? 'status-cancelled' : 'status-completed'}`} style={{ fontSize: '0.78rem', padding: '4px 10px' }}>
+                    {subscriptionStatus === 'free' ? 'Free Trial' : subscriptionStatus !== 'active' || isPaid !== 1 ? 'Inactive' : isLifetime ? 'Lifetime' : daysLeft !== null && daysLeft <= 0 ? 'Expired' : daysLeft !== null && daysLeft <= 3 ? 'Expiring Soon' : 'Active'}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.92rem', color: 'var(--text-color)' }}>
                     <Calendar size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                    <span><strong>Expiry Date:</strong> {formatExpiryDate(subscriptionExpiresAt)}</span>
+                    <span><strong>{isLifetime ? 'Lifetime plan:' : 'Expiry Date:'}</strong> {isLifetime ? 'No expiry · No renewal fee' : formatExpiryDate(subscriptionExpiresAt)}</span>
                   </div>
 
                   {subscriptionStatus === 'free' ? (
@@ -231,7 +237,7 @@ const Profile = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
+              {!isLifetime && <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
                 <GradientBeamButton 
                   onClick={() => handleUpgradePlan('monthly')}
                   disabled={upgradingPlan}
@@ -248,9 +254,17 @@ const Profile = () => {
                 >
                   {upgradingPlan ? 'Connecting...' : 'Upgrade ₹599/yr'}
                 </FloatingDotsButton>
-              </div>
+                <FloatingDotsButton
+                  onClick={() => handleUpgradePlan('lifetime')}
+                  disabled={upgradingPlan}
+                  style={{ flex: '1 1 180px', justifyContent: 'center' }}
+                  icon={<Zap size={18} />}
+                >
+                  {upgradingPlan ? 'Connecting...' : 'Lifetime ₹1,999 once'}
+                </FloatingDotsButton>
+              </div>}
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center', marginTop: '15px' }}>
-                * Both plans include the exact same premium features. Save more with the Yearly plan!
+                {isLifetime ? 'Your lifetime plan needs no renewal. Contact support if you need help with access.' : 'All plans include the same premium features. Pay ₹1,999 once for lifetime access with no renewal fee.'}
               </p>
             </div>
           </div>
@@ -420,6 +434,8 @@ const Profile = () => {
                 />
               </div>
             </div>
+
+            <WhatsAppSettings shopId={shopId} />
 
             {/* Offline Payment Notice */}
             <div className="neo-card-inset" style={{ padding: '15px 20px', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px' }}>

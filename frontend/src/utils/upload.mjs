@@ -41,26 +41,39 @@ export function selectedPageCount(total, type, range = '') {
 export function uploadQueueProgress(files) {
   const total = files.reduce((sum, entry) => sum + entry.file.size, 0);
   const confirmed = new Set(files.filter(entry => entry.uploadIntent));
-  let bytes = files.reduce((sum, entry) => sum + (confirmed.has(entry) ? entry.file.size : 0), 0);
-  let percent = total ? Math.round(bytes / total * 100) : 0;
+  const sent = new Map(files.map(entry => [entry, confirmed.has(entry) ? entry.file.size : 0]));
+  let percent = total ? Math.round([...sent.values()].reduce((a, b) => a + b, 0) / total * 100) : 0;
+  const measure = () => {
+    const next = total ? Math.round([...sent.values()].reduce((a, b) => a + b, 0) / total * 100) : 0;
+    percent = Math.max(percent, Math.min(confirmed.size === files.length ? 100 : 99, next));
+    return percent;
+  };
   return {
     get percent() { return percent; },
     update(entry, filePercent = 0) {
-      const next = total ? Math.round((bytes + (confirmed.has(entry) ? 0 : entry.file.size * Math.max(0, Math.min(100, filePercent)) / 100)) / total * 100) : 0;
-      percent = Math.max(percent, Math.min(confirmed.size === files.length ? 100 : 99, next));
-      return percent;
+      if (sent.has(entry) && !confirmed.has(entry)) sent.set(entry, Math.max(sent.get(entry), entry.file.size * Math.max(0, Math.min(100, filePercent)) / 100));
+      return measure();
     },
     confirm(entry) {
-      if (!confirmed.has(entry)) { confirmed.add(entry); bytes += entry.file.size; }
-      percent = total ? Math.round(bytes / total * 100) : 0;
-      return percent;
+      if (sent.has(entry)) { confirmed.add(entry); sent.set(entry, entry.file.size); }
+      return measure();
     }
   };
 }
 
-export function uploadWithProgress({ url, projectUrl, file, onProgress, signal, xhrFactory = () => new XMLHttpRequest() }) {
+export function storageUploadTarget(url, projectUrl) {
   const target = new URL(url), project = new URL(projectUrl);
-  if (target.origin !== project.origin || !target.pathname.startsWith('/storage/v1/object/upload/sign/print-jobs/') || !target.searchParams.has('token')) throw new Error('Invalid upload authorization.');
+  const prefix = '/storage/v1/object/upload/sign/print-jobs/';
+  if (project.protocol !== 'https:' || target.origin !== project.origin || target.username || target.password || !target.pathname.startsWith(prefix) || !target.searchParams.get('token')) throw new Error('Invalid upload authorization.');
+  const path = decodeURIComponent(target.pathname.slice(prefix.length));
+  if (path.split('/').length !== 2 || path.split('/').some(part => !part || part === '.' || part === '..') || /[\\?#\u0000-\u001f]/.test(path)) throw new Error('Invalid upload authorization.');
+  // Supabase recommends its direct storage host for file transfers.
+  if (/^[a-z0-9]+\.supabase\.co$/.test(project.hostname)) target.hostname = project.hostname.replace('.supabase.co', '.storage.supabase.co');
+  return { target, path };
+}
+
+export function uploadWithProgress({ url, projectUrl, file, onProgress, signal, xhrFactory = () => new XMLHttpRequest() }) {
+  const { target } = storageUploadTarget(url, projectUrl);
   return new Promise((resolve, reject) => {
     const xhr = xhrFactory();
     let settled = false;

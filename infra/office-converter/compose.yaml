@@ -1,0 +1,52 @@
+services:
+  gateway:
+    image: caddy:2.11.7
+    restart: unless-stopped
+    environment:
+      CONVERTER_HOST: ${CONVERTER_HOST:?Set your dedicated converter hostname}
+      ACME_EMAIL: ${ACME_EMAIL:?Set your certificate contact email}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [public, converter]
+    mem_limit: 128m
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+  converter:
+    image: gotenberg/gotenberg:8.37.0
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-enable-basic-auth=true
+      - --api-body-limit=51MB
+      - --api-timeout=75s
+      - --api-disable-download-from=true
+      - --chromium-disable-routes=true
+      - --libreoffice-auto-start=true
+      - --libreoffice-max-queue-size=2
+      - --libreoffice-restart-after=20
+      - --libreoffice-deny-list=.*
+      - --libreoffice-deny-private-ips=true
+      - --libreoffice-deny-public-ips=true
+      - --webhook-disable=true
+    env_file: ./secrets/converter.env
+    # No ports, host folders, cloud credentials, or Internet route for LibreOffice.
+    networks: [converter]
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    mem_limit: 1500m
+    cpus: 1
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+networks:
+  public: {}
+  converter:
+    internal: true
+volumes:
+  caddy_data: {}
+  caddy_config: {}

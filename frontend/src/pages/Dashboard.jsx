@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { 
   Printer, QrCode, Download, Settings, LogOut, CheckCircle, 
   XCircle, Play, Layers, HelpCircle, Laptop, HardDrive, RefreshCw,
-  Sparkles, Zap, ShieldAlert, Clock
+  Sparkles, Zap, ShieldAlert, Clock, Wrench
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { triggerAutoCleanup, syncOrdersToLocalStorage } from '../utils/cleanup';
@@ -16,6 +16,8 @@ import {
 } from '../components/RectangleButtons';
 import LoadingSpinner from '../components/LoadingSpinner';
 import PrintQueue from '../components/PrintQueue';
+import OrderHistoryStatus from '../components/OrderHistoryStatus';
+import { customerQueueStatus } from '../../api/_lib/queue-clock.js';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -33,8 +35,16 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('orders'); // orders, printers, guide
+  const [historyNow, setHistoryNow] = useState(Date.now);
+  useEffect(() => {
+    if (activeTab !== 'history') return;
+    setHistoryNow(Date.now());
+    const timer = setInterval(() => setHistoryNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [activeTab]);
   const [subscriptionDaysLeft, setSubscriptionDaysLeft] = useState(null);
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState(null);
+  const [subscriptionPlan, setSubscriptionPlan] = useState('free');
   const [freePrintsAllowed, setFreePrintsAllowed] = useState(10);
   const [freePrintsUsed, setFreePrintsUsed] = useState(0);
   const [hasPaidSubscription, setHasPaidSubscription] = useState(false);
@@ -85,7 +95,8 @@ const Dashboard = () => {
   const getLocalOrderHistory = () => {
     try {
       const historyStr = localStorage.getItem(`orders_history_${shopId}`);
-      return historyStr ? JSON.parse(historyStr) : [];
+      const history = historyStr ? JSON.parse(historyStr) : [];
+      return Array.isArray(history) ? history.map(order => customerQueueStatus(order, activeTab === 'history' ? historyNow : Date.now())) : [];
     } catch (e) {
       console.error('Error parsing order history:', e);
       return [];
@@ -130,7 +141,7 @@ const Dashboard = () => {
       // Load independent dashboard data at the same time.
       const [{ data: dbOrders, error: dbError }, { data: currentShop, error: shopError }] = await Promise.all([
         supabase.from('orders').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
-        supabase.from('shops').select('is_paid, is_admin, subscription_expires_at, subscription_status, free_prints_allowed, free_prints_used').eq('id', shopId).single()
+        supabase.from('shops').select('is_paid, is_admin, subscription_plan, subscription_expires_at, subscription_status, free_prints_allowed, free_prints_used').eq('id', shopId).single()
       ]);
 
       if (dbError) {
@@ -147,7 +158,7 @@ const Dashboard = () => {
       const localHistory = getLocalOrderHistory();
       const allCombinedMap = new Map();
       localHistory.forEach(item => { if (item && item.id) allCombinedMap.set(item.id, item); });
-      (dbOrders || []).forEach(item => { if (item && item.id) allCombinedMap.set(item.id, item); });
+      (dbOrders || []).forEach(item => { if (item && item.id) allCombinedMap.set(item.id, customerQueueStatus(item)); });
       const combinedList = Array.from(allCombinedMap.values());
 
       setStats(calculateStats(combinedList));
@@ -155,6 +166,9 @@ const Dashboard = () => {
 
       // Check live payment & admin status from database
       if (currentShop) {
+        setSubscriptionPlan(currentShop.subscription_plan || 'free');
+        setSubscriptionExpiresAt(currentShop.subscription_expires_at || null);
+        setSubscriptionDaysLeft(null);
         const expiryDate = currentShop.subscription_expires_at ? new Date(currentShop.subscription_expires_at) : null;
         const now = new Date();
         const isExpired = expiryDate ? expiryDate < now : false;
@@ -513,6 +527,8 @@ pause`;
     URL.revokeObjectURL(url);
   };
 
+  const savedHistory = activeTab === 'history' ? getLocalOrderHistory() : [];
+
   return (
     <div className="neo-container" style={{ padding: '30px 20px' }}>
       {/* Top Header */}
@@ -524,7 +540,8 @@ pause`;
             <span className="logo-text" style={{ lineHeight: '1', color: 'var(--text-secondary)' }}>{shopName}</span>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '15px' }}>
+        <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
+          <button className="neo-btn" onClick={() => navigate('/tools')}><Wrench size={18} /> Tools</button>
           <button className="neo-btn" onClick={() => navigate('/profile')}>
             <Settings size={18} /> Settings
           </button>
@@ -538,6 +555,10 @@ pause`;
         <LoadingSpinner label="Loading dashboard" className="app-loading--dashboard" />
       ) : (
         <>
+          {subscriptionPlan !== 'lifetime' && <div className="neo-card-inset" style={{ padding: 22, marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>
+            <div><h3 style={{ margin: '0 0 8px' }}>Lifetime access · ₹1,999 once</h3><p style={{ margin: 0, color: 'var(--text-secondary)' }}>Keep your QR upload page and order dashboard with no expiry or renewal fee.</p></div>
+            <FloatingDotsButton onClick={() => navigate(`/payment/${shopId}?plan=lifetime`)} icon={<Zap size={18} />}>View lifetime plan</FloatingDotsButton>
+          </div>}
           {/* SPECIAL UPGRADE OFFER BANNER (During last 3 days of subscription) */}
           {subscriptionDaysLeft !== null && subscriptionDaysLeft <= 3 && (
             <div className="neo-card-inset" style={{ 
@@ -612,7 +633,7 @@ pause`;
                 {hasPaidSubscription ? 'Prints Available' : 'Free Prints Remaining'}
               </div>
               <div style={{ fontSize: '0.75rem', marginTop: '8px', color: 'var(--text-secondary)' }}>
-                {hasPaidSubscription ? 'Active Subscription' : `${freePrintsUsed}/${freePrintsAllowed} used`}
+                {hasPaidSubscription ? (subscriptionPlan === 'lifetime' ? 'Lifetime · No renewal fee' : 'Active Subscription') : `${freePrintsUsed}/${freePrintsAllowed} used`}
               </div>
             </div>
             <div className="neo-card stat-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
@@ -709,7 +730,7 @@ pause`;
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', padding: '0 10px' }}>
                     <div>
                       <h3 style={{ margin: 0 }}>Saved Order History</h3>
-                      <p style={{ fontSize: '0.8rem', opacity: 0.7, margin: '2px 0 0 0' }}>Stored in your browser (Active queue resets daily at 12 AM)</p>
+                      <p style={{ fontSize: '0.8rem', opacity: 0.7, margin: '2px 0 0 0' }}>Files expire one hour after submission. Unfinished jobs are shown as Unmarked.</p>
                     </div>
                     <button 
                       className="neo-btn neo-btn-danger" 
@@ -725,7 +746,7 @@ pause`;
                     </button>
                   </div>
 
-                  {getLocalOrderHistory().length === 0 ? (
+                  {savedHistory.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-secondary)' }}>
                       No saved order history in this browser yet.
                     </div>
@@ -742,7 +763,7 @@ pause`;
                           </tr>
                         </thead>
                         <tbody>
-                          {getLocalOrderHistory().map((o) => (
+                          {savedHistory.map((o) => (
                             <tr key={o.id}>
                               <td style={{ fontWeight: 700, fontFamily: 'monospace' }}>{o.id}</td>
                               <td>
@@ -760,9 +781,7 @@ pause`;
                                 {o.created_at ? new Date(o.created_at).toLocaleString() : 'N/A'}
                               </td>
                               <td>
-                                <span className={`status-badge status-${(o.status || 'Pending').toLowerCase()}`}>
-                                  {(o.status || 'Pending')}
-                                </span>
+                                <OrderHistoryStatus order={o} now={historyNow} />
                               </td>
                             </tr>
                           ))}

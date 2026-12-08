@@ -44,8 +44,9 @@ p { color: var(--text-secondary); margin: 0 0 1rem; }
 .hero { padding: 52px 0 30px; }
 .hero-home { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 38px; padding: 52px 0 44px; }
 .hero-home .hero-copy { position: relative; z-index: 1; }
-.hero-home h1 { font-size: clamp(2.9rem, 4.4vw, 4.15rem); letter-spacing: -.052em; line-height: 1.08; }
+.hero-home h1 { font-size: clamp(2.9rem, 4.4vw, 4.15rem); letter-spacing: -.052em; line-height: 1.08; text-wrap: balance; }
 .hero-highlight { color: var(--accent); }
+.hero-home .hero-highlight { display: block; text-wrap: balance; }
 .eyebrow { color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .12em; margin: 0 0 20px; }
 .intro { max-width: 760px; font-size: 1.09rem; line-height: 1.7; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 16px; margin: 30px 0 20px; }
@@ -124,7 +125,7 @@ p { color: var(--text-secondary); margin: 0 0 1rem; }
 .cta h2 { font-size: 1.45rem; }
 .cta p { margin: 0; }
 .cta .button { flex: 0 0 auto; }
-.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; margin: 28px 8px 48px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 26px; margin: 28px 8px 48px; }
 .plans .card { display: flex; flex-direction: column; padding: 28px; }
 .plans .price { color: var(--text-primary); font-size: 2.75rem; font-weight: 800; line-height: 1.1; }
 .plans .button { margin-top: auto; }

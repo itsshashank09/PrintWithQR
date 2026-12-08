@@ -11,6 +11,7 @@ import { supabase } from './supabaseClient';
 const Payment = lazy(() => import('./pages/Payment'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Profile = lazy(() => import('./pages/Profile'));
+const Tools = lazy(() => import('./pages/Tools'));
 const UploadPage = lazy(() => import('./pages/Upload'));
 const OrderStatus = lazy(() => import('./pages/OrderStatus'));
 const Admin = lazy(() => import('./pages/Admin'));
@@ -53,6 +54,8 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+function RouteThemeToggle() { const { pathname } = useLocation(); return pathname === '/tools' ? null : <ThemeToggle />; }
+
 export default function App() {
   return <Router><PrivateMetadata /><Suspense fallback={<LoadingSpinner label="Loading PrintWithQR" />}><Routes>
     {MARKETING_PATHS.map(path => <Route key={path} path={path} element={<Landing path={path} />} />)}
@@ -62,9 +65,10 @@ export default function App() {
     <Route path="/payment/:shopId" element={<ProtectedRoute><Payment /></ProtectedRoute>} />
     <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
     <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+    <Route path="/tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />
     <Route path="/admin" element={<Admin />} />
     <Route path="/shop/:shopId" element={<UploadPage />} />
     <Route path="/order/:orderId" element={<OrderStatus />} />
     <Route path="*" element={<main className="neo-container"><h1>Page not found</h1><a href="/">Return to PrintWithQR</a></main>} />
-  </Routes></Suspense><ThemeToggle /></Router>;
+  </Routes></Suspense><RouteThemeToggle /></Router>;
 }

@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_FILES } from '../../api/_lib/upload-limits.js';
+
 const active = order => ['Pending', 'Printing'].includes(order.status || 'Pending');
 function list(value) {
   try { const parsed = typeof value === 'string' && value.startsWith('[') ? JSON.parse(value) : [value]; return Array.isArray(parsed) ? parsed : []; }
@@ -36,7 +38,7 @@ export function dashboardGroups(orders) {
 }
 
 export async function fetchGroupFiles(files, { getFileUrl, getFileUrls, projectUrl, fetchImpl = fetch, signal, onProgress, concurrency = 4 }) {
-  if (!files.length || files.length > 20) throw new Error('Select a group with 1–20 files.');
+  if (!files.length || files.length > MAX_UPLOAD_FILES) throw new Error('Select a group with 1–25 files.');
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 6) throw new Error('Invalid preparation concurrency.');
   const result = new Array(files.length); let total = 0, next = 0, completed = 0;
   const controller = new AbortController(), abort = () => controller.abort();

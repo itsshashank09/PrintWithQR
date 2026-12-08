@@ -1,0 +1,19 @@
+{
+  "verifiedAt": "2026-10-03T04:29:55.867Z",
+  "base": "https://frontend-g7b9plfos-shashankshankarmadiwal-3838s-projects.vercel.app",
+  "success": true,
+  "checks": [
+    "multi-image creation and exact retry produce one order per image without duplicates",
+    "same submission becomes one image group; another customer remains separate",
+    "server preserves the original image selection order",
+    "group total and page count aggregate existing server prices",
+    "another shop cannot read the grouped orders",
+    "another shop cannot authorize any image in the group",
+    "owner bulk preparation retrieves only all three generated images with original bytes",
+    "one ZIP contains the complete original image group",
+    "all member jobs move to Printing while retaining individual records",
+    "completed images leave the active group",
+    "expired images remain inaccessible through bulk preparation"
+  ],
+  "note": "Generated synthetic PNGs only. No browser, print dialog or physical printer was exercised."
+}

@@ -3,12 +3,15 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Upload, Printer, FileText, AlertCircle, ChevronLeft, ChevronRight, CheckCircle, X, RefreshCw, ShieldCheck } from 'lucide-react';
 import { platform } from '../utils/platform';
 import { readReceipts, receiptLink, saveReceipt, newOrderToken } from '../utils/customerOrders.mjs';
-import { countPdfPages, estimateFiles, uploadWithProgress, uploadQueueProgress } from '../utils/upload.mjs';
+import { countPdfPages, estimateFiles } from '../utils/upload.mjs';
+import { uploadBatch } from '../utils/uploadBatch.mjs';
+import { MAX_UPLOAD_FILES, UPLOAD_LIMIT_LABEL, uploadSelectionError } from '../../api/_lib/upload-limits.js';
 import { FloatingDotsButton } from '../components/RectangleButtons';
 import { SkeuomorphicToggle } from '../components/SkeuomorphicToggle';
 import LoadingSpinner from '../components/LoadingSpinner';
 import UploadProgress from '../components/UploadProgress';
 import UploadFileDetails from '../components/UploadFileDetails';
+import WhatsAppChoice from '../components/WhatsAppChoice';
 import '../customer.css';
 
 let pdfjsPromise;
@@ -32,6 +35,7 @@ export default function UploadPage() {
   const navigate = useNavigate();
   const [shop, setShop] = useState(null), [shopError, setShopError] = useState(''), [shopLoading, setShopLoading] = useState(true);
   const [reload, setReload] = useState(0), [files, setFiles] = useState([]), [notice, setNotice] = useState('');
+  const [websiteChosen, setWebsiteChosen] = useState(false);
   const [reading, setReading] = useState(''), [step, setStep] = useState(1), [dragging, setDragging] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0), [previewPage, setPreviewPage] = useState(1), [previewState, setPreviewState] = useState('loading');
   const [printType, setPrintType] = useState('bw'), [paperSize, setPaperSize] = useState('A4'), [duplex, setDuplex] = useState(false);
@@ -49,6 +53,7 @@ export default function UploadPage() {
   useEffect(() => {
     let active = true;
     setShopLoading(true); setShopError('');
+    setWebsiteChosen(false);
     platform('public_shop', { shopId }, false, 'GET').then(({ shop: value }) => {
       if (!active) return;
       const paid = value.is_paid === 1 && value.subscription_status === 'active' && (!value.subscription_expires_at || Date.parse(value.subscription_expires_at) > Date.now());
@@ -96,13 +101,14 @@ export default function UploadPage() {
   async function chooseFiles(list) {
     if (readingRef.current || busyRef.current || locked || !list?.length) return;
     readingRef.current = true; setNotice(''); setSendError('');
-    const entries = [], problems = [], available = Math.max(0, 10 - filesRef.current.length);
-    if (list.length > available) problems.push('Choose up to 10 files per order. Extra files were not added.');
+    const entries = [], problems = [], available = Math.max(0, MAX_UPLOAD_FILES - filesRef.current.length);
+    if (list.length > available) problems.push('Choose up to 25 files per submission. Extra files were not added.');
     try {
       for (const file of Array.from(list).slice(0, available)) {
         setReading(`Reading ${file.name}…`);
         try {
-          if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error('Choose a non-empty file smaller than 50 MB.');
+          const limitError = uploadSelectionError([...filesRef.current, ...entries].map(entry => entry.file.size).concat(file.size));
+          if (limitError) throw new Error(limitError);
           const extension = file.name.split('.').pop().toLowerCase();
           if (!['pdf', 'png', 'jpg', 'jpeg', 'zip'].includes(extension)) throw new Error('Use a PDF, PNG, JPEG or ZIP file.');
           if (file.name.length > 150) throw new Error('Shorten the filename to fewer than 151 characters.');
@@ -141,22 +147,11 @@ export default function UploadPage() {
     const controller = new AbortController(); abortRef.current = controller;
     try {
       if (!submissionRef.current) {
-        const queueProgress = uploadQueueProgress(files), orders = [];
-        for (let index = 0; index < files.length; index++) {
-          const entry = files[index];
-          if (!entry.uploadIntent) {
-            setProgress({ phase: 'preparing', percent: queueProgress.percent, index: index + 1, name: entry.file.name });
-            if (controller.signal.aborted) throw new Error('Upload paused. Retry when you are ready.');
-            const intent = await platform('upload_intent', { shopId, name: entry.file.name, mime: entry.mime, size: entry.file.size }, false, 'POST', { signal: controller.signal });
-            await uploadWithProgress({ url: intent.uploadUrl, projectUrl: import.meta.env.VITE_SUPABASE_URL, file: entry.file, signal: controller.signal, onProgress: percent => {
-              const value = queueProgress.update(entry, percent), phase = percent === 100 ? 'verifying' : 'uploading';
-              if (mounted.current) setProgress(previous => previous.phase === phase && previous.percent === value && previous.index === index + 1 ? previous : { phase, percent: value, index: index + 1, name: entry.file.name });
-            } });
-            entry.uploadIntent = intent;
-          }
-          if (mounted.current) setProgress({ phase: 'uploading', percent: queueProgress.confirm(entry), index: index + 1, name: '' });
-          orders.push({ intentId: entry.uploadIntent.intentId, intentToken: entry.uploadIntent.intentToken, ...(entry.type === 'zip' ? {} : { print_type: printType, paper_size: paperSize, duplex: duplex ? 1 : 0, rangeType, rangeCustom }) });
-        }
+        await uploadBatch({ files, shopId, projectUrl: import.meta.env.VITE_SUPABASE_URL, controller,
+          createIntent: (input, signal) => platform('upload_intent', input, false, 'POST', { signal }),
+          onProgress: next => { if (mounted.current) setProgress(previous => previous.phase === next.phase && previous.percent === next.percent && previous.uploaded === next.uploaded ? previous : next); }
+        });
+        const orders = files.map(entry => ({ intentId: entry.uploadIntent.intentId, intentToken: entry.uploadIntent.intentToken, ...(entry.type === 'zip' ? {} : { print_type: printType, paper_size: paperSize, duplex: duplex ? 1 : 0, rangeType, rangeCustom }) }));
         if (!customerTokenRef.current) customerTokenRef.current = newOrderToken();
         submissionRef.current = { shopId, orders, customerToken: customerTokenRef.current };
         setLocked(true);
@@ -173,7 +168,7 @@ export default function UploadPage() {
         // A server failure can arrive after a successful commit. Keep the exact
         // checkout capability and settings until its confirmation is recovered.
         if (response.status < 500) { submissionRef.current = null; setLocked(false); }
-        if (response.status === 410) files.forEach(entry => { delete entry.uploadIntent; });
+        if (response.status === 410) files.forEach(entry => { delete entry.uploadIntent; delete entry.pendingUpload; });
         throw new Error(result.error || 'The order was not accepted. Review your settings and retry.');
       }
       if (!Array.isArray(result.orderIds) || !result.orderIds.length) throw new Error('Confirmation could not be read. Retry to recover the same order.');
@@ -190,6 +185,8 @@ export default function UploadPage() {
   if (shopLoading) return <LoadingSpinner label="Opening business upload" />;
   if (shopError || !shop) return <main className="customer-shell"><section className="neo-card customer-empty"><AlertCircle size={32} /><h1>Unable to open this counter</h1><p>{shopError || 'Please scan the business QR again.'}</p><button className="neo-btn" onClick={() => setReload(value => value + 1)}>Try again</button>{recent[0] && <a className="neo-btn" href={receiptLink(window.location.origin, recent[0].orderIds[0], recent[0].token)}>Track your recent order</a>}</section></main>;
 
+  if (shop.whatsapp?.enabled && !websiteChosen) return <WhatsAppChoice shop={shop} onWebsite={() => setWebsiteChosen(true)} />;
+
   return <main className="customer-shell">
     <header className="customer-header"><span className="customer-brand"><Printer size={23} /> PrintWithQR</span><h1>{shop.name}</h1>{shop.address && shop.address !== 'Not Provided' && <p>{shop.address}</p>}<p>Choose your documents. This counter will print them for you.</p></header>
     {recent[0] && <a className="recent-order neo-card-inset" href={receiptLink(window.location.origin, recent[0].orderIds[0], recent[0].token)}><CheckCircle size={18} />Track your recent order <ChevronRight size={18} /></a>}
@@ -200,13 +197,13 @@ export default function UploadPage() {
         <h2>What would you like to print?</h2><p>Tap the blue button to choose files from your phone.</p>
         <div className={`customer-picker ${dragging ? 'dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); chooseFiles(event.dataTransfer.files); }}>
           <Upload size={38} aria-hidden="true" />
-          <FloatingDotsButton className="choose-files-button" onClick={() => inputRef.current?.click()} disabled={Boolean(reading) || sending || locked || files.length >= 10} icon={<Upload size={20} />}>{files.length ? 'Add more files' : 'Choose files from phone'}</FloatingDotsButton>
+          <FloatingDotsButton className="choose-files-button" onClick={() => inputRef.current?.click()} disabled={Boolean(reading) || sending || locked || files.length >= MAX_UPLOAD_FILES} icon={<Upload size={20} />}>{files.length ? 'Add more files' : 'Choose files from phone'}</FloatingDotsButton>
           <input ref={inputRef} type="file" className="visually-hidden" aria-label="Select PDF, image or ZIP files" accept=".pdf,.png,.jpg,.jpeg,.zip" multiple disabled={Boolean(reading) || sending || locked} onChange={event => { chooseFiles(event.target.files); event.target.value = ''; }} />
-          <p>PDF, JPG, PNG or ZIP · 50 MB per file · up to 10 files</p><small>ZIPs go to the shop unchanged. Staff confirm their pages and price. In the picker, open Files, Browse or Downloads. On a computer you can also drag files here.</small>
+          <p>PDF, JPG, PNG or ZIP · {UPLOAD_LIMIT_LABEL}</p><small>ZIPs go to the shop unchanged. Staff confirm their pages and price. In the picker, open Files, Browse or Downloads. On a computer you can also drag files here.</small>
         </div>
         {reading && <p role="status" className="customer-inline-status"><RefreshCw size={18} className="spin" />{reading}</p>}
         {notice && <div role="alert" className="customer-notice"><AlertCircle size={19} /><p>{notice}</p></div>}
-        {!!files.length && <div className="selected-files"><h3>{files.length} {files.length === 1 ? 'file' : 'files'} selected</h3>{files.map(entry => <div className="selected-file neo-card-inset" key={entry.id}><FileText size={21} /><div><strong>{entry.file.name}</strong><small>{entry.type === 'zip' ? 'ZIP · price confirmed by the shop' : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'}`} · {(entry.file.size / 1048576).toFixed(1)} MB</small></div><button className="neo-btn icon-button" aria-label={`Remove ${entry.file.name}`} disabled={locked || sending || Boolean(reading)} onClick={() => removeFile(entry.id)}><X size={18} /></button></div>)}</div>}
+        {!!files.length && <div className="selected-files"><h3>{files.length} {files.length === 1 ? 'file' : 'files'} selected</h3><p>{(files.reduce((sum, entry) => sum + entry.file.size, 0) / 1048576).toFixed(1)} MB of 50 MB total</p>{files.map(entry => <div className="selected-file neo-card-inset" key={entry.id}><FileText size={21} /><div><strong>{entry.file.name}</strong><small>{entry.type === 'zip' ? 'ZIP · price confirmed by the shop' : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'}`} · {(entry.file.size / 1048576).toFixed(1)} MB</small></div><button className="neo-btn icon-button" aria-label={`Remove ${entry.file.name}`} disabled={locked || sending || Boolean(reading)} onClick={() => removeFile(entry.id)}><X size={18} /></button></div>)}</div>}
       </>}
       {step === 2 && current && <>
         <h2>Check your documents</h2><p>Swipe through the file buttons to review each document.</p>
@@ -239,6 +236,6 @@ export default function UploadPage() {
       {step > 1 && <button className="neo-btn" disabled={sending || locked} onClick={() => { setStep(value => value - 1); setSendError(''); }}><ChevronLeft size={18} />Back</button>}
       <FloatingDotsButton disabled={sending || Boolean(reading) || !files.length || (step === 3 && Boolean(rangeError) && !locked)} onClick={() => step === 3 ? placeOrder() : setStep(value => value + 1)} icon={step === 3 ? onlyArchives ? <Upload size={20} /> : <Printer size={20} /> : <ChevronRight size={20} />}>{step === 1 ? 'Next: Check files' : step === 2 ? onlyArchives ? 'Next: Review & send' : 'Next: Print options' : sending ? 'Sending your order…' : sendError ? 'Retry submission' : hasArchives ? `Send files · ${onlyArchives ? 'price at counter' : `${money(totalAmount)} + ZIP price at counter`}` : `Send ${files.length === 1 ? 'file' : 'files'} · ${money(totalAmount)}`}</FloatingDotsButton>
     </div>
-    <p className="customer-footnote">Files upload only when you tap Send. Unhandled orders are cancelled after 10 minutes and their files deleted. Completed or manually cancelled documents are deleted after another 10 minutes. Keep your originals.</p>
+    <p className="customer-footnote">Files upload only when you tap Send. Every submitted file expires after one hour, even if printing has started or the job is marked Done. The counter cannot extend this timer. Keep your originals.</p>
   </main>;
 }

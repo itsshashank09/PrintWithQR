@@ -633,6 +633,18 @@ input:checked + .neo-slider:active:before,
   border: 1px solid rgba(239, 68, 68, 0.4);
 }
 
+.status-unmarked {
+  color: #765300;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(202, 138, 4, 0.65);
+}
+
+.dark-theme .status-unmarked {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.1);
+  border-color: rgba(250, 204, 21, 0.5);
+}
+
 /* ==========================================================================
    GLOBAL THEME TOGGLE FAB
    ========================================================================== */

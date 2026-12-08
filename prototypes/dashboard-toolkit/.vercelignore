@@ -1,0 +1,7 @@
+node_modules
+dist
+.env*
+tests
+design-qa.md
+README.md
+AGENTS.md
